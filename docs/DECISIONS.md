@@ -1,0 +1,30 @@
+# Decisions
+
+One line each: decision, then reason.
+
+## Setup
+- WSL2 with Ubuntu 24.04, stored on D: - C: had 18 GB free; D: is a hard disk, so installs and first loads are slow but GPU work is unaffected.
+- Claude Code drives Ubuntu from Windows instead of being reinstalled inside it - same result with fewer steps.
+- CUDA 12.6 compiler with PyTorch 2.14.1+cu126 - versions must match, and this build still ships native sm_75 code.
+- Genesis 1.7.0, rsl_rl 6.1.0 - current releases; rsl_rl is what the Genesis locomotion examples use.
+
+## Robot
+- Unitree's `g1_23dof.xml` from `unitree_mujoco` (commit 1eb6642, BSD 3-Clause, licence copied to `assets/g1`) - official model; 23 DoF has every leg joint plus waist yaw and arms for balance, without six wrist and waist joints that a kick does not need.
+- Collision meshes replaced by capsules (`scripts/build_robot.py`) - Unitree's foot collides only through four 5 mm spheres, which cannot strike a ball sensibly; capsules sized from the foot mesh can, and are cheap.
+- Collision masks allow only foot-ground, ball-anything and left leg-right leg - stops the legs passing through each other without paying for every self-collision pair.
+
+## Field
+- Goal 2.6 x 1.8 m, shots from 2-8 m - 1.8 m is a full-size goal scaled by robot height (1.32 / 1.8 m); the width is narrower than scale (5.4 m) so that aiming matters.
+- Ball 0.43 kg, 0.11 m radius, restitution 0.5, friction 0.6, rolling deceleration 0.38 m/s^2, quadratic drag with Cd 0.25 - football on grass; restitution calibrated in `scripts/calibrate_ball.py`.
+- The ball has its own ground plane - it can bounce without making the contact under the feet springy.
+- Ball modelled as a solid sphere - Genesis default; a real ball is hollow, so it would keep slightly less speed after skidding (3/5 instead of 5/7).
+
+## Episode
+- An episode also runs until 1.5 s after the kick - ending at the goal line would hide falls that happen just after contact.
+- A goal does not count if anything but a foot touched the ball.
+
+## Simulation speed
+- 4 physics substeps (5 ms) per 50 Hz control step - 2 substeps is 1.7x faster, but a foot at 8 m/s would move 8 cm between contact checks.
+- Genesis's "decomposed" contact solver is forced (`env.sh`) - its autotuner decides from two samples; across runs at 4,096 robots it landed anywhere from 26k to 68k steps/s, against a steady 75k when forced. The other solver manages 19-21k.
+- 4,096 parallel robots - 75k steps/s in 3.9 GB. 8,192 gives only 18% more for 2.4 GB more, and 12,288 collapses to 17k (total GPU memory use was 9.5 of 11 GB; cause not investigated).
+- 10 solver iterations - 5 is only 6% faster.

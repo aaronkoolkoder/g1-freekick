@@ -1,0 +1,45 @@
+/home/aaron/code/g1-freekick/.venv/lib/python3.12/site-packages/quadrants/_warnings.py:11: UserWarning: cannot create weak reference to 'tuple' object. Quadrants cannot use this object as a weak cache key. For a slotted dataclass, use @dataclass(slots=True, weakref_slot=True). For a regular class with __slots__, include "__weakref__" in its slots.
+  warnings.warn(message)
+wall ms/step 72.2  steps/s 56739
+=========================================================================
+Kernel Profiler(count, default) @ CUDA on NVIDIA GeForce RTX 2080 Ti
+=========================================================================
+[      %     total   count |      min       avg       max   ] Kernel name
+-------------------------------------------------------------------------
+[ 38.56%   0.416 s   1459x |    0.066     0.285     2.548 ms] _kernel_solve_graph_c454_0_kernel_0_islands_linesearch_range_for
+[ 15.83%   0.171 s   1459x |    0.025     0.117     0.213 ms] _kernel_solve_graph_c454_0_kernel_4_island_tiled_factor_solve_range_for
+[ 10.65%   0.115 s   1459x |    0.006     0.079     0.190 ms] _kernel_solve_graph_c454_0_kernel_1_update_constraint_qfrc_range_for
+[ 10.62%   0.115 s   1459x |    0.022     0.079     0.270 ms] _kernel_solve_graph_c454_0_kernel_2_island_hessian_assemble_range_for
+[  5.49%   0.059 s    160x |    0.146     0.371     0.934 ms] kernel_solve_init_c442_0_kernel_10_island_hessian_assemble_range_for
+[  3.11%   0.034 s    160x |    0.052     0.210     0.273 ms] kernel_solve_init_c442_0_kernel_5_init_jaref_parallel_range_for
+[  3.01%   0.033 s    160x |    0.199     0.203     0.208 ms] kernel_solve_init_c442_0_kernel_13_island_tiled_factor_solve_range_for
+[  2.38%   0.026 s   1459x |    0.007     0.018     0.028 ms] _kernel_solve_graph_c454_0_kernel_7_islands_update_search_direction_range_for
+[  1.99%   0.022 s    160x |    0.049     0.135     0.176 ms] kernel_solve_init_c442_0_kernel_7_update_constraint_qfrc_range_for
+[  1.50%   0.016 s   1459x |    0.006     0.011     0.048 ms] _kernel_solve_graph_c454_0_kernel_3_island_tiled_factor_solve_range_for
+[  1.40%   0.015 s    160x |    0.047     0.094     0.118 ms] kernel_solve_init_c442_0_kernel_2_init_is_improved_range_for
+[  1.05%   0.011 s    160x |    0.034     0.071     0.086 ms] kernel_solve_init_c442_0_kernel_6_update_constraint_forces_range_for
+[  0.93%   0.010 s   1459x |    0.006     0.007     0.009 ms] _kernel_solve_graph_c454_0_kernel_5_island_tiled_factor_solve_range_for
+[  0.67%   0.007 s    160x |    0.043     0.045     0.047 ms] kernel_solve_init_c442_0_kernel_12_island_tiled_factor_solve_range_for
+[  0.65%   0.007 s    160x |    0.043     0.044     0.047 ms] kernel_solve_init_c442_0_kernel_4_init_ma_range_for
+[  0.62%   0.007 s   1459x |    0.004     0.005     0.007 ms] _kernel_solve_graph_c454_0_kernel_6_island_tiled_factor_solve_retry_range_for
+[  0.37%   0.004 s    160x |    0.021     0.025     0.030 ms] kernel_solve_init_c442_0_kernel_8_update_constraint_cost_range_for
+[  0.31%   0.003 s    160x |    0.019     0.021     0.025 ms] kernel_solve_init_c442_0_kernel_17_certify_converged_range_for
+[  0.18%   0.002 s    160x |    0.011     0.012     0.014 ms] kernel_solve_init_c442_0_kernel_11_update_gradient_no_solve_range_for
+[  0.13%   0.001 s    160x |    0.008     0.009     0.010 ms] kernel_solve_init_c442_0_kernel_3_from_warmstart_range_for
+[  0.10%   0.001 s    160x |    0.006     0.007     0.008 ms] kernel_solve_init_c442_0_kernel_14_island_tiled_factor_solve_range_for
+[  0.09%   0.001 s    160x |    0.005     0.006     0.008 ms] kernel_solve_init_c442_0_kernel_16_assign_search_range_for
+[  0.07%   0.001 s    160x |    0.004     0.005     0.006 ms] kernel_solve_init_c442_0_kernel_18_settle_free_islands_range_for
+[  0.07%   0.001 s    160x |    0.004     0.005     0.006 ms] kernel_solve_init_c442_0_kernel_15_island_tiled_factor_solve_retry_range_for
+[  0.07%   0.001 s    160x |    0.004     0.004     0.006 ms] kernel_solve_init_c442_0_kernel_9_serial
+[  0.06%   0.001 s    160x |    0.004     0.004     0.006 ms] kernel_solve_init_c442_0_kernel_0_serial
+[  0.06%   0.001 s    160x |    0.003     0.004     0.006 ms] kernel_solve_init_c442_0_kernel_1_reset_factor_worklists_range_for
+[  0.03%   0.000 s      1x |    0.324     0.324     0.324 ms] kernel_forward_kinematics_links_geoms_c160_0_kernel_1_range_for
+[  0.00%   0.000 s      1x |    0.004     0.004     0.004 ms] kernel_forward_kinematics_links_geoms_c160_0_kernel_0_serial
+-------------------------------------------------------------------------
+[100.00%] Total execution time:   1.080 s   number of results: 29
+=========================================================================
+
+real	1m38.081s
+user	1m47.987s
+sys	0m5.784s
+EXIT 0

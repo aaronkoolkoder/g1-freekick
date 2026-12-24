@@ -1,0 +1,21 @@
+[project]
+name = "g1fk"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["torch==2.14.1+cu126", "genesis-world==1.7.0", "rsl-rl-lib==6.1.0", "matplotlib", "pytest"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["g1fk"]
+
+# Keep PyTorch on the CUDA 12.6 build so it matches the nvcc used for the kernels.
+[tool.uv.sources]
+torch = { index = "pytorch-cu126" }
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
