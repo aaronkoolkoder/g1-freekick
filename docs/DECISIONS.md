@@ -61,3 +61,5 @@ One line each: decision, then reason.
 
 ## One continuous kick
 - Two one-off rewards per kick, for a forward swing that never slows down before contact and for a leg that carries on 45 cm past the ball - after run 10 the foot hesitated on the way to the ball (2.6, then 1.0, then 5.4 m/s) and stopped 0.1 s after contact. They are paid once per kick, so swinging twice or holding the leg out earns nothing more.
+- A third one-off reward, for where the kicking foot comes to rest after the kick, full at 20 cm past the ball's first position - slow-motion footage of a Messi free kick (Barcelona v Atletico) shows one sweep from the raised heel to the ball, a short low follow-through across the body, and the foot set down in front. The robot was only paid for feet close together afterwards, which made pulling the leg back the easy answer. The footage was only watched, nothing from it is used as training data.
+- Not copied from the footage: the strong lean away from the ball - the reward does not ask for it, and it is unknown whether the G1 can hold it.

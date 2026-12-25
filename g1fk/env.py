@@ -361,7 +361,7 @@ class FreeKickEnv:
         if self.cfg["style"]:
             log |= {f"reward/{k}": v for k, v in zip(style.TRACKING, self.style_sums[ids].mean(0))}
         if self.flow:
-            log |= dict(zip(("reward/flow_unbroken", "reward/flow_through"), self.flow.sums[ids].mean(0)))
+            log |= dict(zip(("reward/flow_unbroken", "reward/flow_through", "reward/flow_landed"), self.flow.sums[ids].mean(0)))
         ng = goal.sum().clamp_min(1)
         log |= {
             "kick/goal_rate": goal.mean(), "kick/touch_rate": kicked.mean(),
