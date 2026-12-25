@@ -1,6 +1,8 @@
 """Plays the policy from the named showcase positions and stores full state trajectories at 200 Hz.
 
     python scripts/record_kicks.py logs/run1/best.pt
+
+The goal net is only a recording aid: it brakes a ball that has already crossed the line, so it cannot change a result.
 """
 import argparse
 import math
@@ -16,7 +18,36 @@ POSITIONS = {  # name: (distance m, angle deg)
     "right_angle": (4.5, -35.0),
     "long_range": (7.0, 0.0),
     "tight_angle": (2.5, 60.0),
+    "top_corner": (4.0, 0.0),  # always asked for a top corner, both sides
 }
+
+
+class Net:
+    """Stops a ball inside the goal at the net, like a slack net does, instead of letting it bounce back out."""
+
+    KEEP = 0.7  # share of the speed towards the net that is left after each 5 ms
+
+    def __init__(self, env):
+        from g1fk.scene import BALL_RADIUS, GOAL_DEPTH, GOAL_HEIGHT, GOAL_WIDTH, POST_RADIUS
+        self.env, self.dt = env, env.dt / env.k.inner
+        self.back = GOAL_DEPTH - BALL_RADIUS
+        self.side = GOAL_WIDTH / 2 + POST_RADIUS - BALL_RADIUS
+        self.top = GOAL_HEIGHT + POST_RADIUS - BALL_RADIUS
+        self.caught = torch.zeros(env.num_envs, dtype=torch.bool, device=gs.device)
+
+    def __call__(self):
+        p, v = self.env.ball.get_pos(), self.env.ball.get_dofs_velocity()
+        self.caught |= (p[:, 0] > 0.02) & (p[:, 0] < 1) & (p[:, 1].abs() < self.side) & (p[:, 2] < self.top)
+        gap = torch.stack((self.back - p[:, 0], self.side - p[:, 1].abs(), self.top - p[:, 2]), -1)
+        out = torch.stack((v[:, 0], v[:, 1] * p[:, 1].sign(), v[:, 2]), -1)
+        # Braking by KEEP per substep takes v dt / (1 - KEEP) of travel, so start exactly that far from the net.
+        brake = self.caught[:, None] & (out > 0) & (gap < out * self.dt / (1 - self.KEEP))
+        if brake.any():
+            v = v.clone()
+            v[:, :3] = torch.where(brake, self.KEEP * v[:, :3], torch.where(brake.any(-1, keepdim=True), 0.93 * v[:, :3], v[:, :3]))
+            v[:, 3:] = torch.where(brake.any(-1, keepdim=True), 0.9 * v[:, 3:], v[:, 3:])
+            self.env.ball.set_dofs_velocity(v)
+
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
@@ -25,6 +56,8 @@ if __name__ == "__main__":
     p.add_argument("--out", default="renders/kicks.npz")
     p.add_argument("--seed", type=int, default=7)
     p.add_argument("--close", action="store_true", help="only an easy 2.3 m shot, to look at early policies")
+    p.add_argument("--loft", type=float, help="height curriculum for the aim points, default: what the policy reached")
+    p.add_argument("--top-z", type=float, default=1.35, help="aimed height for the top_corner position")
     a = p.parse_args()
     if a.close:
         POSITIONS = {"close": (2.3, 0.0)}
@@ -33,14 +66,25 @@ if __name__ == "__main__":
     from g1fk.policy import load_actor
 
     n = a.tries * len(POSITIONS)
-    env = FreeKickEnv(n, None, dict(split_substeps=True, randomizable=False), fast_ops)
+    env = FreeKickEnv(n, dict(level=1.0), dict(split_substeps=True, randomizable=False, net=True), fast_ops)
     env.auto_reset = False
     actor = load_actor(a.policy, env)
+    saved = torch.load(a.policy, map_location="cpu", weights_only=False).get("infos") or {}
+    env.loft = a.loft if a.loft is not None else saved.get("loft", 1.0)
     which = torch.arange(len(POSITIONS), device=gs.device).repeat_interleave(a.tries)
     spots = torch.tensor([(d, math.radians(x)) for d, x in POSITIONS.values()], device=gs.device)[which]
     env._reset(torch.arange(n, device=gs.device), spot=spots)
+    if "top_corner" in POSITIONS:
+        ids = (which == list(POSITIONS).index("top_corner")).nonzero(as_tuple=True)[0]
+        side = 1.0 - 2.0 * (torch.arange(len(ids), device=gs.device) % 2)
+        y = side * (0.8 + 0.25 * torch.rand(len(ids), device=gs.device))
+        env._reset(ids, spot=spots[ids], target=torch.stack((y, torch.full_like(y, a.top_z)), -1))
+        env.high[ids] = True
     env._refresh()
     robot, ball = [env.robot.get_qpos().cpu()], [env.ball.get_qpos().cpu()]
+    # Brake before each substep: changing the state after one would clear the motor torques the rewards read.
+    net, advance = Net(env), env.k.scene.step
+    env.k.scene.step = lambda: (net(), advance())
     env.k.on_substep = lambda: (robot.append(env.robot.get_qpos().cpu()), ball.append(env.ball.get_qpos().cpu()))
     fell_at = torch.full((n,), 10**6, device=gs.device)
     obs = env.get_observations()
@@ -48,12 +92,16 @@ if __name__ == "__main__":
         for i in range(env.max_episode_length):
             obs = env.step(actor(obs))[0]
             fell_at = torch.where(env.fell & (fell_at == 10**6), i, fell_at)
+    joints = sorted((j for j in env.robot.joints if j.n_qs == 1), key=lambda j: j.qs_idx_local[0])
     np.savez_compressed(
         a.out, robot=torch.stack(robot, 1).numpy(), ball=torch.stack(ball, 1).numpy(), position=which.cpu().numpy(),
-        names=np.array(list(POSITIONS)), goal=env.goal.cpu().numpy(), fell_at=fell_at.cpu().numpy(),
+        names=np.array(list(POSITIONS)), joints=np.array([j.name for j in joints]), goal=env.goal.cpu().numpy(),
+        fell_at=fell_at.cpu().numpy(),
         kick_step=env.kick_step.cpu().numpy(), speed=env.max_speed.cpu().numpy(), target=env.target.cpu().numpy(),
-        cross=env.cross_yz.cpu().numpy(), error=env.cross_err.cpu().numpy(), dt=0.005)
+        cross=env.cross_yz.cpu().numpy(), error=env.cross_err.cpu().numpy(), high=env.high.cpu().numpy(), dt=0.005)
     for i, name in enumerate(POSITIONS):
         m = which == i
+        g = m & env.goal
         print(f"{name:12s} goals {env.goal[m].float().mean():.2f} falls {(fell_at[m] < 10**6).float().mean():.2f} "
-              f"speed {env.max_speed[m].mean():.1f} m/s")
+              f"speed {env.max_speed[m].mean():.1f} m/s  goals crossed at {env.cross_yz[g, 1].mean():.2f} m, "
+              f"aimed at {env.target[g, 1].mean():.2f} m")
