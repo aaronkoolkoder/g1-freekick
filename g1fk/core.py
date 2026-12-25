@@ -7,7 +7,7 @@ import torch
 
 NUM_JOINTS = 23
 OBS_DIM = 90
-PRIV_DIM = 16
+PRIV_DIM = 17
 
 # Order of the reward terms, shared with the CUDA kernel.
 REWARDS = {
@@ -16,31 +16,42 @@ REWARDS = {
     "upright": 1.0,
     "height": -20.0,
     "approach": 1.0,
-    "swing": 1.5,
+    "swing": 4.0,
     "dawdle": -2.0,
     "stance": 1.5,
     "pose": 1.0,
-    "action_rate": -0.05,
+    "action_rate": -0.08,
     "joint_vel": -5e-4,
     "torque": -4e-6,
     "joint_limit": -5.0,
-    "foot_slip": -0.2,
+    "foot_slip": -0.8,
+    "recover": 3.0,
+    "arms": -0.3,
+    "joint_acc": -2e-3,
     # one-off events
-    "shot_speed": 6.0,
+    "shot_speed": 8.0,
     "shot_aim": 10.0,
-    "goal": 10.0,
-    "accuracy": 5.0,
+    "inside": 6.0,
+    "curl": 5.0,
+    "backswing": 5.0,
+    "goal": 8.0,
+    "accuracy": 12.0,
     "body_touch": -5.0,
     "fall": -15.0,
 }
-NUM_DENSE = 13
+NUM_DENSE = 16
 
 STAND_Z = 0.77
-SPEED_REF = 6.0  # m/s, shot speed that earns the full speed reward
-AIM_SIGMA = 0.5  # m, on the goal line
-DAWDLE_AFTER = 1.2  # s allowed before the ball has to be kicked
+FIRST_ARM = 13  # joints from here on are the arms
+SPEED_REF = 5.0  # m/s, shot speed that earns the full speed reward
+SPEED_SOFT_MAX = 9.5  # m/s, beyond this extra power loses reward: finesse, not force
+INSIDE_FULL = 0.7  # cosine between shot direction and the inner side of the boot that counts as fully side-footed
+CURL_REF = 30.0  # rad/s of sidespin that earns the full curl reward
+AIM_WIDE, AIM_TIGHT = 1.0, 0.25  # m, on the goal plane
+DAWDLE_AFTER = 1.6  # s allowed before the ball has to be kicked
 
 GRAVITY = 9.81
+MAGNUS_MAX = 0.35
 FLIGHT_DT = 0.01
 FLIGHT_STEPS = 400
 
@@ -62,8 +73,8 @@ def compute_obs(base_pos, base_quat, base_ang, q, dq, default_q, last_action, ba
     n = base_pos.shape[0]
     gravity = torch.zeros_like(base_pos)
     gravity[:, 2] = -1.0
-    to_target = torch.stack((-ball_pos[:, 0], target[:, 0] - ball_pos[:, 1], torch.zeros_like(target[:, 0])), -1)
-    dist = to_target.norm(dim=-1, keepdim=True).clamp_min(1e-3)
+    to_target = torch.stack((-ball_pos[:, 0], target[:, 0] - ball_pos[:, 1], target[:, 1] - ball_pos[:, 2]), -1)
+    dist = to_target[:, :2].norm(dim=-1, keepdim=True).clamp_min(1e-3)
     obs = torch.cat((
         0.25 * rotate_inverse(base_quat, base_ang),
         rotate_inverse(base_quat, gravity),
@@ -80,16 +91,18 @@ def compute_obs(base_pos, base_quat, base_ang, q, dq, default_q, last_action, ba
     return torch.cat((obs, kicked.view(n, 1).to(obs.dtype)), dim=-1).clamp(-10.0, 10.0)
 
 
-def predict_crossing(pos, vel, ang, drag_over_mass=0.0133, restitution=0.5, friction=0.6, roll_decel=0.38,
+def predict_crossing(pos, vel, ang, air_over_mass=0.05304, restitution=0.58, friction=0.6, roll_decel=0.81,
                      radius=0.11):
     """Integrate each ball until it reaches the goal line.
 
-    In the air: quadratic drag and gravity. On the ground: a skidding ball is slowed by sliding friction, which also
+    In the air: gravity, quadratic drag and the curl of a spinning ball. On the
+    ground: a skidding ball is slowed by sliding friction, which also
     spins it up, until it rolls; from then on it decelerates slowly. Bounces have a fixed restitution.
     Returns crossing y, z, time and whether the line was reached. Where it was not, y and z are the final point.
     """
     px, py, pz = pos.unbind(-1)
     vx, vy, vz = vel.unbind(-1)
+    wz = ang[:, 2]
     ux, uy = ang[:, 1] * radius, -ang[:, 0] * radius  # rolling without slip means (vx, vy) == (ux, uy)
     t = torch.zeros_like(px)
     hit = px >= 0.0
@@ -97,16 +110,24 @@ def predict_crossing(pos, vel, ang, drag_over_mass=0.0133, restitution=0.5, fric
     for _ in range(FLIGHT_STEPS):
         ground = (pz <= radius + 1e-3) & (vz.abs() < 0.3)
         speed = (vx * vx + vy * vy + vz * vz).sqrt()
-        keep = 1.0 - FLIGHT_DT * drag_over_mass * speed
-        nvx, nvy = vx * keep, vy * keep
-        nvz = torch.where(ground, 0.0, vz * keep - FLIGHT_DT * GRAVITY)
-        # Ground friction acts against the slip velocity s; a solid sphere stops slipping after dv = 2/7 |s|.
+        cd = 0.2 + 0.25 / (1.0 + torch.exp(speed - 12.0))
+        keep = 1.0 - FLIGHT_DT * air_over_mass * cd * speed
+        # Curl: (w x v) scaled as in KickScene.step, with w = (-uy / r, ux / r, wz).
+        surface = (ux * ux + uy * uy + (radius * wz) ** 2).sqrt()
+        m = FLIGHT_DT * air_over_mass * (MAGNUS_MAX * speed / surface.clamp_min(1e-3)).clamp_max(1.0)
+        nvx = vx * keep + m * (ux * vz - radius * wz * vy)
+        nvy = vy * keep + m * (radius * wz * vx + uy * vz)
+        nvz = torch.where(ground, 0.0, vz * keep - FLIGHT_DT * GRAVITY - m * (uy * vy + ux * vx))
+        # Ground friction acts against the slip velocity s; a hollow sphere stops slipping after dv = 2/5 |s|.
         sx, sy = nvx - ux, nvy - uy
         slip = (sx * sx + sy * sy).sqrt()
-        dv = torch.where(ground, torch.minimum(torch.full_like(slip, slip_dv), slip * (2.0 / 7.0)), 0.0)
+        # The available friction impulse is mu g dt while rolling or skidding and mu (1 + e) |vz| in a bounce.
+        bounce = ~ground & (pz + FLIGHT_DT * nvz < radius) & (nvz < 0.0)
+        grip = torch.where(ground, slip_dv, torch.where(bounce, -friction * (1.0 + restitution) * nvz, 0.0))
+        dv = torch.minimum(grip, slip * 0.4)
         k = dv / slip.clamp_min(1e-6)
         nvx, nvy = nvx - k * sx, nvy - k * sy
-        nux, nuy = ux + 2.5 * k * sx, uy + 2.5 * k * sy
+        nux, nuy = ux + 1.5 * k * sx, uy + 1.5 * k * sy
         roll = torch.where(ground, (1.0 - roll_decel * FLIGHT_DT / speed.clamp_min(1e-3)).clamp_min(0.0), 1.0)
         nvx, nvy, nux, nuy = nvx * roll, nvy * roll, nux * roll, nuy * roll
         nx, ny, nz = px + FLIGHT_DT * nvx, py + FLIGHT_DT * nvy, pz + FLIGHT_DT * nvz
@@ -142,8 +163,17 @@ def compute_rewards(s, weights, dt):
     pose_err = ((s["q"] - s["default_q"]) ** 2).mean(-1)
     planted = (feet[:, :, 2] < 0.055).to(ball.dtype)
     over = (s["q"] - s["q_hi"]).clamp_min(0.0) + (s["q_lo"] - s["q"]).clamp_min(0.0)
+    # Position limits in rad, plus joint speed beyond 90% of what the motor can do in rad/s, scaled down.
+    over = over + 0.05 * (s["dq"].abs() - 0.9 * s["dq_max"]).clamp_min(0.0)
     foot_speed2 = (s["foot_vel"][:, :, :2] ** 2).sum(-1)
+    stride = (feet[:, 0, :2] - feet[:, 1, :2]).norm(dim=-1)
     f = ball.dtype
+
+    v = s["shot_speed"]
+    shot = s["shot"].to(f) * s["ready"]  # below 1 for a kick snapped off without a wind-up
+    pace = (v / SPEED_REF).clamp(0.0, 1.0) * torch.exp(-((v - SPEED_SOFT_MAX).clamp_min(0.0) / 1.5) ** 2)
+    struck = (v / 3.0).clamp(0.0, 1.0)  # technique only counts on a real shot
+    close = lambda e: 0.4 * torch.exp(-(e / AIM_WIDE) ** 2) + 0.6 * torch.exp(-(e / AIM_TIGHT) ** 2)
 
     terms = torch.stack((
         torch.ones_like(foot_ball),
@@ -159,10 +189,16 @@ def compute_rewards(s, weights, dt):
         (s["torque"] ** 2).sum(-1),
         over.sum(-1),
         (planted * foot_speed2).sum(-1),
-        s["shot"].to(f) * (s["shot_speed"] / SPEED_REF).clamp(0.0, 1.0),
-        s["shot"].to(f) * torch.exp(-(s["aim_err"] / AIM_SIGMA) ** 2),
+        after.to(f) * (1.0 - ((stride - 0.3) / 0.5).clamp(0.0, 1.0)),  # feet back together after the kick
+        ((s["q"] - s["default_q"])[:, FIRST_ARM:] ** 2).sum(-1),
+        ((s["dq"] - s["last_dq"]) ** 2).sum(-1),
+        shot * pace,
+        shot * 0.5 * (close(s["aim_dy"]) + close(s["aim_dz"])),  # side and height each give a gradient
+        shot * struck * (s["inside"] / INSIDE_FULL).clamp(0.0, 1.0),
+        shot * struck * (s["sidespin"] / CURL_REF).clamp(0.0, 1.0),
+        shot * struck * s["backswing"],
         s["scored"].to(f),
-        s["scored"].to(f) * torch.exp(-(s["cross_err"] / AIM_SIGMA) ** 2),
+        s["scored"].to(f) * close(s["cross_err"]),
         s["body_touch"].to(f),
         s["fell"].to(f),
     ), dim=-1)

@@ -21,6 +21,7 @@ p.add_argument("--steps", type=int, default=24, help="environment steps per robo
 p.add_argument("--substeps", type=int, default=4)
 p.add_argument("--resume")
 p.add_argument("--level", type=float, help="override the curriculum level")
+p.add_argument("--loft", type=float, help="override the top-corner height curriculum")
 p.add_argument("--reset-std", type=float, help="reset the exploration noise after resuming")
 p.add_argument("--randomize", action="store_true")
 p.add_argument("--obs-noise", type=float, default=0.0)
@@ -28,6 +29,7 @@ p.add_argument("--kernels", action="store_true", help="use the CUDA kernels in p
 p.add_argument("--entropy", type=float, default=0.004)
 p.add_argument("--set", nargs="*", default=[], help="reward overrides, e.g. goal=20 fall=-10")
 p.add_argument("--patience-min", type=float, default=60.0, help="stop after this many minutes without progress")
+p.add_argument("--learner", choices=("graph", "rsl_rl"), default="graph", help="CUDA Graph PPO update or rsl_rl's own")
 p.add_argument("--seed", type=int, default=1)
 a = p.parse_args()
 
@@ -51,15 +53,19 @@ env = FreeKickEnv(a.num_envs, dict(randomize=a.randomize, obs_noise=a.obs_noise,
 log_dir = Path("logs") / a.name
 log_dir.mkdir(parents=True, exist_ok=True)
 cfg = train_cfg(a.name, a.steps, a.entropy)
+if a.learner == "graph":
+    cfg["algorithm"]["class_name"] = "g1fk.fast_ppo:GraphPPO"
 (log_dir / "config.json").write_text(json.dumps(dict(args=vars(a), env=env.cfg, train=cfg), indent=1, default=str))
 runner = OnPolicyRunner(env, cfg, str(log_dir), device=str(gs.device))
 base = dict(attempts=0, env_steps=0, train_s=0.0)
 if a.resume:
     infos = runner.load(a.resume) or {}
     base.update({k: infos.get(k, 0) for k in base})
-    env.level = infos.get("level", 0.0)
+    env.level, env.loft = infos.get("level", 0.0), infos.get("loft", 0.0)
 if a.level is not None:
     env.level = a.level
+if a.loft is not None:
+    env.loft = a.loft
 if a.reset_std:
     with torch.no_grad():
         for n, prm in runner.alg.get_policy().named_parameters():
@@ -76,14 +82,14 @@ class Stop(Exception):
 
 
 def infos():
-    return dict(level=env.level, attempts=base["attempts"] + env.attempts, success=env.success_rate,
+    return dict(level=env.level, loft=env.loft, attempts=base["attempts"] + env.attempts, success=env.success_rate,
                 env_steps=base["env_steps"] + (env.steps_done * a.num_envs), train_s=base["train_s"] + time.time() - start)
 
 
 def callback(run, it, loss, stats):
     now = time.time()
-    # Progress is curriculum level plus goal rate, so moving to harder shots never counts as getting worse.
-    score = env.level + env.success_rate
+    # Progress is curriculum levels plus goal rates, so moving to harder shots never counts as getting worse.
+    score = env.level + env.loft + env.success_rate + env.top_rate
     if score > best["score"] + 0.02:
         best.update(score=score, at=now)
         run.save(str(log_dir / "best.pt"), infos())

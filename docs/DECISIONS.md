@@ -4,7 +4,7 @@ One line each: decision, then reason.
 
 ## Setup
 - WSL2 with Ubuntu 24.04, stored on D: - C: had 18 GB free; D: is a hard disk, so installs and first loads are slow but GPU work is unaffected.
-- Claude Code drives Ubuntu from Windows instead of being reinstalled inside it - same result with fewer steps.
+- The Ubuntu system is driven from Windows through `wsl.exe` - nothing extra to install inside it.
 - CUDA 12.6 compiler with PyTorch 2.14.1+cu126 - versions must match, and this build still ships native sm_75 code.
 - Genesis 1.7.0, rsl_rl 6.1.0 - current releases; rsl_rl is what the Genesis locomotion examples use.
 
@@ -15,19 +15,18 @@ One line each: decision, then reason.
 
 ## Field
 - Goal 2.6 x 1.8 m, shots from 2-8 m - 1.8 m is a full-size goal scaled by robot height (1.32 / 1.8 m); the width is narrower than scale (5.4 m) so that aiming matters.
-- Ball 0.43 kg, 0.11 m radius, restitution 0.5, friction 0.6, rolling deceleration 0.38 m/s^2, quadratic drag with Cd 0.25 - football on grass; restitution calibrated in `scripts/calibrate_ball.py`.
+- Ball 0.43 kg, 0.11 m radius, friction 0.6 - size 5; bounce, roll, drag and curl are under "Ball physics".
 - The ball has its own ground plane - it can bounce without making the contact under the feet springy.
-- Ball modelled as a solid sphere - Genesis default; a real ball is hollow, so it would keep slightly less speed after skidding (3/5 instead of 5/7).
 
 ## Episode
-- An episode also runs until 1.5 s after the kick - ending at the goal line would hide falls that happen just after contact.
+- An episode also runs until 2 s after the kick - ending at the goal line would hide falls that happen just after contact.
 - A goal does not count if anything but a foot touched the ball.
 
 ## Simulation speed
 - 4 physics substeps (5 ms) per 50 Hz control step - 2 substeps is 1.7x faster, but a foot at 8 m/s would move 8 cm between contact checks.
 - Genesis's "decomposed" contact solver is forced (`env.sh`) - its autotuner decides from two samples; across runs at 4,096 robots it landed anywhere from 26k to 68k steps/s, against a steady 75k when forced. The other solver manages 19-21k.
-- 4,096 parallel robots - 75k steps/s in 3.9 GB. 8,192 gives only 18% more for 2.4 GB more, and 12,288 collapses to 17k (total GPU memory use was 9.5 of 11 GB; cause not investigated).
-- 10 solver iterations - 5 is only 6% faster.
+- 4,096 parallel robots - 75k steps/s in 3.9 GB. In the simulator alone 8,192 gives only 18% more, but the full training loop gains 41% (73k against 52k steps/s), so from run 8 on it is 8,192. 12,288 collapses to 17k (total GPU memory use was 9.5 of 11 GB; cause not investigated).
+- 10 solver iterations - 5 is about 7% faster, but the same policy then scored 57-73% instead of 80-87%, so it changes the physics.
 
 ## Training
 - rsl_rl PPO - proven on legged robots and used by Genesis's own examples.
@@ -35,3 +34,15 @@ One line each: decision, then reason.
 - Early stop: no gain of 0.02 in (curriculum level + goal rate) for 60 minutes - the sum never drops just because shots get harder.
 - Curriculum moves up when the running goal rate is above 65% and down below 35%.
 - Kicks are right-footed - one ball position relative to the robot keeps v1 simple.
+
+## Ball physics
+- Hollow-shell inertia (2/3 m r^2) through `assets/ball/ball.xml` - Genesis's sphere is solid (2/5) and refuses a new inertia.
+- Contact (0.05, 0.18) instead of (0.02, 0.2) - the old one was too stiff for 5 ms steps and returned up to 1.07x the impact speed at some drop heights. Now 0.52-0.66 over 19 heights from 0.2 to 2 m.
+- Bounce and roll follow FIFA's Quality Pro turf tests: a 2 m drop rebounds 0.77 m (allowed 0.60-0.85) and the ramp roll is 7.3 m (allowed 4-8). Before, the ball rolled about twice too far.
+- Drag coefficient 0.45 below and 0.2 above the drag crisis at about 12 m/s - wind-tunnel studies put it at 12-15 m/s and these shots are slower. Before: 0.25 throughout.
+- Curl: lift coefficient equal to the spin ratio, capped at 0.35 - a simplification of published measurements.
+- Known gap: the aiming hint uses a simple flight model that lands 15 cm off on average for randomly spinning balls, because Genesis's friction is slightly soft. Goals are judged on the simulated ball, not on this model.
+
+## Video look
+- Dark grey gridded room, black-and-white panelled ball, one orange accent for the aim ring and "GOAL" - keeps attention on the kick, and the panels make spin visible. The aim ring marks the point the policy was asked to hit.
+- The set is visual only. The physics is the same as in training.

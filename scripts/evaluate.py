@@ -27,7 +27,7 @@ gs.init(backend=gs.gpu, precision="32", logging_level="error", performance_mode=
 from g1fk.env import FreeKickEnv, fast_ops
 from g1fk.policy import load_actor
 
-env = FreeKickEnv(a.num_envs, dict(randomize=a.randomize), dict(randomizable=a.randomize), fast_ops)
+env = FreeKickEnv(a.num_envs, dict(randomize=a.randomize, level=1.0, loft=1.0), dict(randomizable=a.randomize), fast_ops)
 env.auto_reset = False
 actor = load_actor(a.policy, env)
 cells = [(d, ang) for d in a.distances for ang in a.angles]

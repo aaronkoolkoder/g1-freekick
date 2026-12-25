@@ -16,7 +16,7 @@ from .scene import BALL_MASS, BALL_RADIUS, CONTROL_DT, GOAL_HEIGHT, GOAL_WIDTH, 
 
 DEFAULTS = dict(
     episode_s=4.0,
-    settle_s=1.5,  # keep balancing this long after the kick before the episode may end
+    settle_s=2.0,  # keep balancing this long after the kick before the episode may end
     action_scale=0.25,
     dist_min=2.0,
     dist_max=8.0,
@@ -27,12 +27,22 @@ DEFAULTS = dict(
     demote_at=0.35,
     randomize=False,
     obs_noise=0.0,
-    ball_ahead=0.36,  # ball centre in front of the pelvis
+    ball_ahead=0.42,  # ball centre in front of the pelvis
     ball_right=0.11,  # and to its right, in line with the right foot
+    open_stance=0.6,  # rad, body turned to the right of the shot so the inside of the right boot faces it
     stand_noise=0.04,
     yaw_noise=0.12,
     joint_noise=0.06,
-    target_y=0.8,
+    target_y=(0.70, 1.05),  # aim points sit near a post; the inside of the post is at 1.3 m
+    target_z=(0.15, 0.5),  # low aim points
+    top_z=1.45,  # centre of the ball for the top corners, 0.24 m under the bar
+    top_share=0.5,  # share of kicks aimed at a top corner
+    top_speed=8.2,  # m/s, a top corner is only asked for where a shot this fast can reach it
+    top_promote_at=0.30,
+    top_demote_at=0.10,
+    loft=0.0,  # curriculum for the height of the top aim points
+    windup_s=(0.2, 0.6),  # kicks before the first time earn nothing for technique, after the second everything
+    randomize_from=0.3,  # curriculum level at which randomised physics, delay and noise switch on
     reward_weights=core.REWARDS,
 )
 SHOT_DELAY = 5  # control steps between first touch and judging the shot
@@ -51,6 +61,7 @@ class FreeKickEnv:
         self.k = KickScene(num_envs, **(scene_kwargs or {}))
         self.robot, self.ball = self.k.robot, self.k.ball
         self.level = float(self.cfg["level"])
+        self.loft = float(self.cfg["loft"])
         self.auto_reset = True
 
         r = self.robot
@@ -65,20 +76,27 @@ class FreeKickEnv:
         z = lambda *s: torch.zeros((n, *s), device=d)
         b = lambda: torch.zeros(n, dtype=torch.bool, device=d)
         self.actions, self.last_actions = z(self.num_actions), z(self.num_actions)
+        self.last_dq = z(self.num_actions)
         self.target, self.spot = z(2), z(2)  # aim point (y, z); (distance, angle)
         self.kicked, self.shot_done, self.resolved, self.goal, self.touched_body = b(), b(), b(), b(), b()
         self.kick_step = torch.full((n,), 10**6, device=d)
         self.max_speed, self.cross_err, self.cross_yz = z(), z(), z(2)
+        self.high = b()  # aiming at a top corner
+        self.back = z()  # how far the right foot was drawn back behind the ball, m
+        self.inner_side, self.inside, self.sidespin = z(3), z(), z()  # technique of the last kick
         self.prev_ball_vel, self.prev_ball_pos = z(3), z(3)
         self.episode_length_buf = torch.zeros(n, dtype=torch.long, device=d)
         self.episode_sums = z(len(core.REWARDS))
         self.strength = torch.ones(n, 1, device=d)
-        self.dr = z(3)
+        self.delayed = torch.zeros(n, 1, dtype=torch.bool, device=d)  # commands arrive one step (20 ms) late
+        self.dr = z(4)
         self.attempts = 0
         self.success_rate = 0.0
+        self.top_rate = 0.0  # share of top-corner attempts that score within 0.3 m of the aimed height
         self.extras = {}
         self.last_log = {}
         self.steps_done = 0
+        self._y_axis = torch.tensor([0.0, 1.0, 0.0], device=d)
         self._foot_offset = torch.tensor([0.04, 0.0, -0.01], device=d)
         self.reset()
 
@@ -109,14 +127,23 @@ class FreeKickEnv:
             near, far, ang = self.spot_range()
             spot = torch.stack((self._rand(n, near, far), self._rand(n, -ang, ang)), -1)
         if target is None:
-            ty = self._rand(n, -c["target_y"], c["target_y"])
-            target = torch.stack((ty, torch.full_like(ty, 0.3)), -1)
+            side = torch.where(torch.rand(n, device=self.device) < 0.5, -1.0, 1.0)
+            z = self._rand(n, *c["target_z"])
+            # Highest point a ball at top_speed can reach at this distance, without drag.
+            v2, x = c["top_speed"] ** 2, spot[:, 0]
+            reach = BALL_RADIUS + v2 / (2 * core.GRAVITY) - core.GRAVITY * x * x / (2 * v2)
+            low = c["target_z"][1]
+            top = low + 0.1 + self.loft * (c["top_z"] - low - 0.1)
+            top = torch.minimum(reach, top + self._rand(n, -0.1, 0.0))
+            high = (torch.rand(n, device=self.device) < c["top_share"]) & (top >= low)
+            target = torch.stack((side * self._rand(n, *c["target_y"]), torch.where(high, top, z)), -1)
+            self.high[ids] = high
         self.spot[ids], self.target[ids] = spot, target
         dist, ang = spot[:, 0], spot[:, 1]
         ball = torch.stack((-dist * ang.cos(), dist * ang.sin(), torch.full_like(dist, BALL_RADIUS)), -1)
-        # The robot faces its aim point, with the ball in front of its right foot.
+        # Side-footed stance: the ball lies on the line to the aim point, the body is turned away to its right.
         face = torch.atan2(target[:, 0] - ball[:, 1], -ball[:, 0])
-        yaw = face + self._rand(n, -c["yaw_noise"], c["yaw_noise"])
+        yaw = face - c["open_stance"] + self._rand(n, -c["yaw_noise"], c["yaw_noise"])
         ahead = c["ball_ahead"] + self._rand(n, -1, 1) * c["stand_noise"]
         right = c["ball_right"] + self._rand(n, -1, 1) * c["stand_noise"]
         x = ball[:, 0] - ahead * face.cos() - right * face.sin()
@@ -131,11 +158,11 @@ class FreeKickEnv:
         ball_q = torch.zeros(n, 7, device=self.device)
         ball_q[:, :3], ball_q[:, 3] = ball, 1.0
         self.ball.set_qpos(ball_q, envs_idx=ids, zero_velocity=True)
-        if c["randomize"]:
+        if c["randomize"] and self.level >= c["randomize_from"]:
             self._randomize(ids)
 
-        for t in (self.actions, self.last_actions, self.max_speed, self.cross_err, self.prev_ball_vel,
-                  self.episode_sums, self.cross_yz):
+        for t in (self.actions, self.last_actions, self.last_dq, self.max_speed, self.cross_err, self.prev_ball_vel,
+                  self.episode_sums, self.cross_yz, self.inside, self.sidespin, self.back):
             t[ids] = 0.0
         for t in (self.kicked, self.shot_done, self.resolved, self.goal, self.touched_body):
             t[ids] = False
@@ -149,7 +176,9 @@ class FreeKickEnv:
         self.ball.set_mass(mass, envs_idx=ids)
         self.robot.set_friction_ratio(friction[:, None].expand(n, self.robot.n_links), envs_idx=ids)
         self.strength[ids] = self._rand(n, 0.9, 1.1)[:, None]
-        self.dr[ids] = torch.stack((mass / BALL_MASS - 1, friction - 1, self.strength[ids, 0] - 1), -1)
+        self.delayed[ids] = torch.rand(n, 1, device=self.device) < 0.5
+        self.dr[ids] = torch.stack((mass / BALL_MASS - 1, friction - 1, self.strength[ids, 0] - 1,
+                                     self.delayed[ids, 0].float()), -1)
 
     def reset(self):
         self._reset(torch.arange(self.num_envs, device=self.device))
@@ -160,7 +189,8 @@ class FreeKickEnv:
     def step(self, actions):
         self.actions = actions.clamp(-8.0, 8.0)
         # The motor's position error is scaled per robot, which is what a weaker or stronger motor does to PD.
-        goal_q = self.k.default_q + self.cfg["action_scale"] * self.actions
+        sent = torch.where(self.delayed, self.last_actions, self.actions)
+        goal_q = self.k.default_q + self.cfg["action_scale"] * sent
         if self.cfg["randomize"]:
             goal_q = self.q + self.strength * (goal_q - self.q)
         self.robot.control_dofs_position(goal_q, self.k.motor_idx)
@@ -178,7 +208,7 @@ class FreeKickEnv:
             q=self.q, dq=self.dq, default_q=self.k.default_q, q_lo=self.q_lo, q_hi=self.q_hi, torque=torque,
             action=self.actions, last_action=self.last_actions, foot_pos=self.foot_pos, foot_vel=self.foot_vel,
             ball_pos=self.ball_pos, target=self.target, time=self.episode_length_buf * self.dt, kicked=self.kicked,
-            cross_err=self.cross_err, **ev,
+            cross_err=self.cross_err, dq_max=self.k.speed_limit, last_dq=self.last_dq, **ev,
         )
         reward, terms = self.ops.compute_rewards(state, self.weights, self.dt)
         self.episode_sums += terms
@@ -188,7 +218,7 @@ class FreeKickEnv:
         done = ev["fell"] | timeout | (self.resolved & settled) | self.k.scene.get_error_envs_mask()
         self.extras = {"time_outs": (done & ~ev["fell"]).float()}
         self.prev_ball_vel, self.prev_ball_pos = self.ball_vel.clone(), self.ball_pos.clone()
-        self.last_actions = self.actions.clone()
+        self.last_actions, self.last_dq = self.actions.clone(), self.dq.clone()
         self.fell = ev["fell"]
         if self.auto_reset:
             ids = done.nonzero(as_tuple=True)[0]
@@ -203,8 +233,9 @@ class FreeKickEnv:
         step = self.episode_length_buf
         jump = (self.ball_vel - self.prev_ball_vel).norm(dim=-1) > 0.35
         near_line = self.ball_pos[:, 0] > -0.35
-        toe = self.foot_pos + _rotate(self.robot.get_links_quat(self.feet_idx), self._foot_offset)
-        foot_gap = (self.ball_pos[:, None] - toe).norm(dim=-1).amin(-1)
+        foot_quat = self.robot.get_links_quat(self.feet_idx)
+        toe = self.foot_pos + _rotate(foot_quat, self._foot_offset)
+        foot_gap, foot = (self.ball_pos[:, None] - toe).norm(dim=-1).min(-1)
         base_gap = (self.ball_pos - self.base_pos)[:, :2].norm(dim=-1)
         touch = jump & ~near_line & (base_gap < 0.9)
         foot_touch = touch & (foot_gap < 0.30)
@@ -213,29 +244,38 @@ class FreeKickEnv:
         first = touch & ~self.kicked
         self.kicked |= first
         self.kick_step = torch.where(first, step, self.kick_step)
+        # The inner side of the right boot is the +y axis of its link. The left foot earns nothing for technique.
+        inner = _rotate(foot_quat[:, 1], self._y_axis) * (foot == 1)[:, None]
+        self.inner_side = torch.where(first[:, None], inner, self.inner_side)
+        line = torch.stack((-self.ball_pos[:, 0], self.target[:, 0] - self.ball_pos[:, 1]), -1)
+        line = line / line.norm(dim=-1, keepdim=True).clamp_min(1e-3)
+        behind = ((self.ball_pos - self.foot_pos[:, 1])[:, :2] * line).sum(-1)
+        self.back = torch.where(self.kicked, self.back, torch.maximum(self.back, behind))
         speed = self.ball_vel.norm(dim=-1)
         self.max_speed = torch.maximum(self.max_speed, speed)
 
         # Judge the shot once, shortly after contact, by predicting where the ball will cross the line.
         shot = (step - self.kick_step == SHOT_DELAY) & ~self.shot_done
         self.shot_done |= shot
-        shot_speed, aim_err = torch.zeros_like(speed), torch.full_like(speed, 10.0)
+        shot_speed = torch.zeros_like(speed)
+        aim_dy, aim_dz = torch.full_like(speed, 10.0), torch.full_like(speed, 10.0)
         ids = shot.nonzero(as_tuple=True)[0]
         if len(ids):
             y, z, _, hit = self.ops.predict_crossing(self.ball_pos[ids], self.ball_vel[ids],
                                                        self.ball.get_ang()[ids])
-            to_goal = torch.stack((-self.ball_pos[ids, 0], self.target[ids, 0] - self.ball_pos[ids, 1]), -1)
-            to_goal = to_goal / to_goal.norm(dim=-1, keepdim=True).clamp_min(1e-3)
-            shot_speed[ids] = (self.ball_vel[ids, :2] * to_goal).sum(-1)
-            err = (y - self.target[ids, 0]).abs() + (z - GOAL_HEIGHT + BALL_RADIUS).clamp_min(0.0)
-            aim_err[ids] = torch.where(hit, err, 10.0)
+            shot_speed[ids] = (self.ball_vel[ids, :2] * line[ids]).sum(-1)
+            v = self.ball_vel[ids]
+            self.inside[ids] = (v[:, :2] * self.inner_side[ids, :2]).sum(-1) / v[:, :2].norm(dim=-1).clamp_min(0.1)
+            self.sidespin[ids] = self.ball.get_ang()[ids, 2]  # positive bends the ball to the left
+            aim_dy[ids] = torch.where(hit, (y - self.target[ids, 0]).abs(), 10.0)
+            aim_dz[ids] = torch.where(hit, (z - self.target[ids, 1]).abs(), 10.0)
 
         crossed = (self.prev_ball_pos[:, 0] < 0) & (self.ball_pos[:, 0] >= 0) & ~self.resolved
         frac = (-self.prev_ball_pos[:, 0] / (self.ball_pos[:, 0] - self.prev_ball_pos[:, 0]).clamp_min(1e-6))[:, None]
         at = (self.prev_ball_pos + frac * (self.ball_pos - self.prev_ball_pos))[:, 1:]
         inside = (at[:, 0].abs() < GOAL_WIDTH / 2) & (at[:, 1] < GOAL_HEIGHT)
         self.cross_yz = torch.where(crossed[:, None], at, self.cross_yz)
-        self.cross_err = torch.where(crossed, (at[:, 0] - self.target[:, 0]).abs(), self.cross_err)
+        self.cross_err = torch.where(crossed, (at - self.target).norm(dim=-1), self.cross_err)
         scored = crossed & inside & ~self.touched_body
         self.goal |= scored
         out = (self.ball_pos[:, 1].abs() > 10.0) | (self.ball_pos[:, 0] < -11.0)
@@ -243,7 +283,11 @@ class FreeKickEnv:
         self.resolved |= crossed | out | stopped
         up = 1 - 2 * (self.base_quat[:, 1] ** 2 + self.base_quat[:, 2] ** 2)
         fell = (self.base_pos[:, 2] < 0.45) | (up < 0.5)
-        return dict(shot=shot, shot_speed=shot_speed, aim_err=aim_err, scored=scored, body_touch=body, fell=fell)
+        early, late = self.cfg["windup_s"]
+        return dict(shot=shot, shot_speed=shot_speed, aim_dy=aim_dy, aim_dz=aim_dz, inside=self.inside,
+                    sidespin=self.sidespin, scored=scored, body_touch=body, fell=fell,
+                    ready=((self.kick_step * self.dt - early) / (late - early)).clamp(0.0, 1.0),
+                    backswing=((self.back - 0.46) / 0.25).clamp(0.0, 1.0))
 
     def get_observations(self):
         time_left = 1.0 - self.episode_length_buf / self.max_episode_length
@@ -253,7 +297,7 @@ class FreeKickEnv:
         priv = torch.cat((obs, core.rotate_inverse(self.base_quat, self.base_vel), self.base_pos[:, 2:],
                           0.2 * self.foot_vel.flatten(1), self.foot_pos[:, :, 2], self.shot_done[:, None].float(),
                           self.dr), -1)
-        if self.cfg["obs_noise"] > 0:
+        if self.cfg["obs_noise"] > 0 and self.level >= self.cfg["randomize_from"]:
             obs = obs + self.cfg["obs_noise"] * torch.randn_like(obs)
         return TensorDict({"policy": obs, "critic": priv}, batch_size=[self.num_envs])
 
@@ -269,13 +313,26 @@ class FreeKickEnv:
             self.level = min(1.0, self.level + c["level_step"] * w)
         elif self.success_rate < c["demote_at"]:
             self.level = max(0.0, self.level - c["level_step"] * w)
+        high = self.high[ids]
+        near = (self.cross_yz[ids, 1] - self.target[ids, 1]).abs() < 0.3
+        top_hit = goal * near * high
+        if high.any():
+            share = high.float().mean().item()
+            rate = top_hit.sum().item() / high.sum().item()
+            self.top_rate += w * share * (rate - self.top_rate)
+            step = c["level_step"] * w * share
+            self.loft = min(1.0, max(0.0, self.loft + (step if self.top_rate > c["top_promote_at"] else -step if self.top_rate < c["top_demote_at"] else 0.0)))
         log = {f"reward/{k}": v for k, v in zip(core.REWARDS, self.episode_sums[ids].mean(0))}
         ng = goal.sum().clamp_min(1)
         log |= {
             "kick/goal_rate": goal.mean(), "kick/touch_rate": kicked.mean(),
             "kick/fall_rate": self.fell[ids].float().mean(), "kick/ball_speed": self.max_speed[ids].mean(),
             "kick/aim_error_m": (self.cross_err[ids] * goal).sum() / ng,
+            "kick/inside": self.inside[ids].mean(), "kick/sidespin": self.sidespin[ids].mean(),
             "kick/body_touch_rate": self.touched_body[ids].float().mean(),
+            "kick/top_rate": self.top_rate, "kick/time_s": (self.kick_step[ids] * kicked).sum() * self.dt / kicked.sum().clamp_min(1),
+            "kick/stride_end_m": (self.foot_pos[ids, 0, :2] - self.foot_pos[ids, 1, :2]).norm(dim=-1).mean(),
+            "kick/backswing_m": self.back[ids].mean(), "curriculum/loft": self.loft,
             "curriculum/level": self.level, "curriculum/attempts": float(self.attempts),
         }
         self.extras["log"] = self.last_log = log

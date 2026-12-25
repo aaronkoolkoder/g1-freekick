@@ -22,3 +22,78 @@ What was learned:
 - **Physical plausibility** (`scripts/check_kick.py`): foot 7.2 m/s, ball 6.5 m/s, contact 0.28 s after the start.
   Two problems: the ankles used all of their 50 Nm, but Unitree's rev 1.0 URDF rates them at 35 Nm, and the
   kicking knee touched its 20 rad/s limit. Both are changed for the next run.
+
+## Run 2: `full` (stopped)
+
+| | |
+|---|---|
+| Setup | As run 1 with 35 Nm ankles, joint speed penalty, stricter aim, and random physics, delay and noise from the first step |
+| Length | Stopped by hand after 10.7 min, 217,841 attempts, 28.6 M steps |
+| Result | Still tapping the ball at about 1 m/s with 1.5% goals; run 1 was past 80% by then |
+
+Stopped because the goal changed to side-footed, curling shots at the corners. Learned on the way: hard conditions from
+the first step slow down the discovery of a real kick, so randomisation now switches on at curriculum level 0.3.
+
+## Run 3: `finesse` (stopped)
+
+| | |
+|---|---|
+| Setup | Curling flight, rewards for side-footing, sidespin and hitting corners, random physics only from level 0.3 |
+| Length | Stopped by hand after 9.6 min, 226,999 attempts, 28.6 M steps |
+| Result | 6.5% goals, ball at 0.9 m/s, "inside" score -0.73: it poked the ball with the outside of the foot |
+
+Stopped for two reasons. The body started square to the target, which makes a side-foot kick awkward, so the robot now
+starts turned 34° away from the shot. And the ball was not a real football, see "Ball physics" in DECISIONS.md.
+
+## Run 4: `curl`
+
+| | |
+|---|---|
+| Setup | From scratch with the realistic ball and the side-on stance, stronger swing and shot-speed rewards |
+| Length | 53.4 min, 978,167 attempts, 100.9 M steps, stopped by hand to add new goals. From minute 25 the GPU was shared with a game, 2-3x slower |
+| Result | Full range reached at 21 min. 320 recorded kicks: 94-95% goals at 2.5-4.5 m, 69% at 7 m, no falls. About 28 rad/s of sidespin, 6-19 cm of bend |
+
+What was learned:
+
+- **The inside-of-the-boot score went from -0.73 to 0.87.** The side-on stance is the likely main cause, but the ball physics and two
+  reward weights changed in the same run, so this is not a clean comparison.
+- **Scoring came first, curl followed.** Sidespin stayed near zero until about minute 17, then rose to 27 rad/s in 3 minutes.
+- **What looked wrong** (`scripts/check_motion.py`, 40 kicks): the ball was struck 0.22 s after the start, without a wind-up, and the
+  standing foot slid 18 cm. Shots also stayed low, peaking near 0.3 m. The next run targets all three.
+
+## Run 5: `top` (stopped)
+
+| | |
+|---|---|
+| Setup | Continued from run 4, with rewards for backswing, a planted foot and top-corner targets |
+| Length | 17.1 min, 92,536 attempts, 10.1 M steps, stopped by hand. The GPU was shared with a game, about 5x slower |
+| Result | No top corners, still kicking at 0.22 s |
+
+Two causes. A bug: at the first curriculum height the top targets counted as low ones, so the height could never rise.
+And habit: continuing from a policy that already snaps its kick did not unlearn the snap. Run 6 starts from scratch.
+
+## Run 6: `topcorner`
+
+| | |
+|---|---|
+| Setup | From scratch. Technique only counts for kicks after 0.2 s and fully after 0.6 s, backswing rewarded, foot sliding costs 4x more, top-corner targets |
+| Length | 38.6 min, 831,572 attempts, 94.3 M steps, stopped by hand. The first 8 minutes shared the GPU with a game |
+| Result | 320 recorded kicks: 88-98% goals including 88% at 7 m, no falls. Kick at 0.58 s after a 0.8 m backswing |
+
+What was learned:
+
+- **Starting over worked where fine-tuning had not.** Run 5 did not add a wind-up in 17 minutes; here it appeared by itself. Run 5 was
+  also slower and had the target bug, and its wind-up rule was gentler, so the comparison is not clean either.
+- **The wind-up paid off in goals.** 7 m went from 69% to 88%, helped by a faster ball (about 10 m/s at its peak, from 8).
+- **The foot-slide number was misleading.** It rose to 33 cm, but tracing one kick showed the standing foot within about 5 cm
+  through the strike and trailing forward only afterwards.
+- **Top targets were ignored.** At 0.6 m they were too close to the low ones (up to 0.5 m), and shots asked to go to
+  1.2-1.45 m crossed at 0.39 m. Run 7 continues with the top targets starting higher.
+
+## Run 7: `loft`
+
+| | |
+|---|---|
+| Setup | Continued from run 6 with top targets starting at about 0.85 m and rising once 30% of them are hit |
+| Length | 22.7 min, 602,272 attempts, 67.8 M steps, paused by hand for profiling |
+| Result | Top targets rose to about 1.0 m, roughly 30% of them hit; about 75-85% goals overall during training |
