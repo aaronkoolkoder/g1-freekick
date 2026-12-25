@@ -1,0 +1,10 @@
+<!-- Size 5 football: 0.43 kg, 0.11 m radius, hollow-shell inertia 2/3 m r^2 (Genesis's own sphere is solid, 2/5). -->
+<mujoco model="ball">
+  <worldbody>
+    <body name="ball">
+      <freejoint/>
+      <inertial pos="0 0 0" mass="0.43" diaginertia="0.00346867 0.00346867 0.00346867"/>
+      <geom name="ball" type="sphere" size="0.11" contype="2" conaffinity="10"/>
+    </body>
+  </worldbody>
+</mujoco>

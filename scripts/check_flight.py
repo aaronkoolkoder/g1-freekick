@@ -21,6 +21,11 @@ v = torch.zeros(n, 6, device=gs.device)
 v[:, 0] = torch.rand(n, device=gs.device) * 5 + 3
 v[:, 1] = torch.randn(n, device=gs.device) * 0.3
 v[: n // 2, 2] = torch.rand(n // 2, device=gs.device) * 3
+v[:, 3:] = 15 * torch.randn(n, 3, device=gs.device)
+v[:, 5] = 60 * torch.rand(n, device=gs.device) - 20
+q[-4, 0], q[-4, 1] = -9.0, -5.0
+v[-4] = 0
+v[-4, 5] = 40.0  # spinning on the spot, to see how fast sidespin dies
 drop = torch.tensor([0.5, 1.0, 2.0], device=gs.device)
 q[-3:, 0], q[-3:, 1], q[-3:, 2] = -10.0, 5.0, 0.11 + drop
 v[-3:] = 0
@@ -39,6 +44,8 @@ for i in range(200):
     sz = torch.where(c, prev[:, 2] + f * (p[:, 2] - prev[:, 2]), sz)
     st = torch.where(c, (i + f) * 0.02, st)
     z.append(p[-3:, 2] - 0.11)
+    if i in (0, 24, 49, 99):
+        print(f"sidespin on the ground after {(i + 1) * 0.02:.2f} s: {k.ball.get_ang()[-4, 2].item():.1f} rad/s")
     prev = p
 z = torch.stack(z)
 for j, h in enumerate(drop.tolist()):
@@ -49,3 +56,7 @@ print("reached line: predictor", hit.sum().item(), "simulator", (st < 90).sum().
 for name, sel in (("lofted", torch.arange(n, device=gs.device) < n // 2), ("ground", torch.arange(n, device=gs.device) >= n // 2)):
     m = both & sel
     print(name, "mean |dy|", (py - sy)[m].abs().mean().item(), "|dz|", (pz - sz)[m].abs().mean().item(), "|dt|", (pt - st)[m].abs().mean().item())
+fast = v[:, :3].norm(dim=-1) > 5
+for name, sel in (("shots over 5 m/s", fast), ("under 5 m/s", ~fast), ("sidespin over 30", v[:, 5] > 30), ("under 5", v[:, 5].abs() < 5)):
+    m = both & sel
+    print(name, "mean |dy|", round((py - sy)[m].abs().mean().item(), 3), "signed", round((py - sy)[m].mean().item(), 3), "dt", round((pt - st)[m].mean().item(), 3))
