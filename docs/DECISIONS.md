@@ -28,3 +28,10 @@ One line each: decision, then reason.
 - Genesis's "decomposed" contact solver is forced (`env.sh`) - its autotuner decides from two samples; across runs at 4,096 robots it landed anywhere from 26k to 68k steps/s, against a steady 75k when forced. The other solver manages 19-21k.
 - 4,096 parallel robots - 75k steps/s in 3.9 GB. 8,192 gives only 18% more for 2.4 GB more, and 12,288 collapses to 17k (total GPU memory use was 9.5 of 11 GB; cause not investigated).
 - 10 solver iterations - 5 is only 6% faster.
+
+## Training
+- rsl_rl PPO - proven on legged robots and used by Genesis's own examples.
+- The shot is rewarded shortly after contact from its predicted crossing point - rewarding ball speed over time would pay more for slow balls that stay in play longer.
+- Early stop: no gain of 0.02 in (curriculum level + goal rate) for 60 minutes - the sum never drops just because shots get harder.
+- Curriculum moves up when the running goal rate is above 65% and down below 35%.
+- Kicks are right-footed - one ball position relative to the robot keeps v1 simple.

@@ -1,0 +1,73 @@
+"""Runs a policy on a grid of shooting positions and writes per-position metrics.
+
+    python scripts/evaluate.py logs/run1/best.pt --out docs/data/eval.json
+
+Every attempt runs for the full episode without resets, so falls after the goal are counted.
+"""
+import argparse
+import json
+import math
+
+import torch
+
+import genesis as gs
+
+p = argparse.ArgumentParser()
+p.add_argument("policy")
+p.add_argument("--out", default="docs/data/eval.json")
+p.add_argument("--per-cell", type=int, default=200)
+p.add_argument("--num-envs", type=int, default=4096)
+p.add_argument("--distances", type=float, nargs="*", default=[2, 3, 4, 5, 6, 7, 8])
+p.add_argument("--angles", type=float, nargs="*", default=[-60, -40, -20, 0, 20, 40, 60])
+p.add_argument("--randomize", action="store_true")
+p.add_argument("--seed", type=int, default=123)
+a = p.parse_args()
+
+gs.init(backend=gs.gpu, precision="32", logging_level="error", performance_mode=True, seed=a.seed)
+from g1fk.env import FreeKickEnv, fast_ops
+from g1fk.policy import load_actor
+
+env = FreeKickEnv(a.num_envs, dict(randomize=a.randomize), dict(randomizable=a.randomize), fast_ops)
+env.auto_reset = False
+actor = load_actor(a.policy, env)
+cells = [(d, ang) for d in a.distances for ang in a.angles]
+todo = torch.arange(len(cells), device=gs.device).repeat(a.per_cell)
+table = torch.tensor([(d, math.radians(x)) for d, x in cells], device=gs.device)
+rows = []
+everyone = torch.arange(a.num_envs, device=gs.device)
+with torch.inference_mode():
+    for start in range(0, len(todo), a.num_envs):
+        cell = todo[start:start + a.num_envs]
+        m = len(cell)
+        cell = torch.cat((cell, cell.new_zeros(a.num_envs - m)))
+        env._reset(everyone, spot=table[cell])
+        env._refresh()
+        obs = env.get_observations()
+        fell = torch.zeros(a.num_envs, dtype=torch.bool, device=gs.device)
+        goal_up = fell.clone()
+        for _ in range(env.max_episode_length):
+            before = env.goal.clone()
+            obs = env.step(actor(obs))[0]
+            goal_up |= env.goal & ~before & ~fell
+            fell |= env.fell
+        rows.append(torch.stack((cell.float(), env.goal.float(), fell.float(), env.max_speed, env.cross_err,
+                                 env.kicked.float(), env.touched_body.float(), (env.goal & ~fell).float()), -1)[:m])
+r = torch.cat(rows)
+out = []
+for i, (d, ang) in enumerate(cells):
+    c = r[r[:, 0] == i]
+    g = c[:, 1] > 0
+    out.append(dict(distance=d, angle=ang, attempts=len(c), goal=c[:, 1].mean().item(), fall=c[:, 2].mean().item(),
+                    ball_speed=c[:, 3].mean().item(), touch=c[:, 5].mean().item(), body_touch=c[:, 6].mean().item(),
+                    clean_goal=c[:, 7].mean().item(), target_error=c[g, 4].mean().item() if g.any() else None))
+result = dict(policy=a.policy, randomize=a.randomize, attempts=len(r), goal=r[:, 1].mean().item(),
+              fall=r[:, 2].mean().item(), clean_goal=r[:, 7].mean().item(), cells=out)
+json.dump(result, open(a.out, "w"), indent=1)
+print(f"{len(r)} attempts, goal {100 * result['goal']:.1f}%, fall {100 * result['fall']:.1f}%")
+for key in ("goal", "fall", "ball_speed", "target_error"):
+    print(key)
+    print("  dist " + " ".join(f"{x:6.0f}" for x in a.angles))
+    for d in a.distances:
+        vals = [c[key] for c in out if c["distance"] == d]
+        k = 100 if key in ("goal", "fall") else 1
+        print(f"  {d:4.1f} " + " ".join("     -" if v is None else f"{k * v:6.{0 if k == 100 else 2}f}" for v in vals))

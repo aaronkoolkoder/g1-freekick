@@ -1,0 +1,114 @@
+"""PPO training with a time cap, early stopping, resume and a JSON-lines log.
+
+    python scripts/train.py --name run1 --num-envs 4096 --hours 6
+    python scripts/train.py --name run2 --resume logs/run1/model_1000.pt --randomize
+"""
+import argparse
+import json
+import time
+from pathlib import Path
+
+import torch
+
+import genesis as gs
+
+p = argparse.ArgumentParser()
+p.add_argument("--name", required=True)
+p.add_argument("--num-envs", type=int, default=4096)
+p.add_argument("--hours", type=float, default=6.0)
+p.add_argument("--iterations", type=int, default=100000)
+p.add_argument("--steps", type=int, default=24, help="environment steps per robot and iteration")
+p.add_argument("--substeps", type=int, default=4)
+p.add_argument("--resume")
+p.add_argument("--level", type=float, help="override the curriculum level")
+p.add_argument("--reset-std", type=float, help="reset the exploration noise after resuming")
+p.add_argument("--randomize", action="store_true")
+p.add_argument("--obs-noise", type=float, default=0.0)
+p.add_argument("--kernels", action="store_true", help="use the CUDA kernels in place of the PyTorch maths")
+p.add_argument("--entropy", type=float, default=0.004)
+p.add_argument("--set", nargs="*", default=[], help="reward overrides, e.g. goal=20 fall=-10")
+p.add_argument("--patience-min", type=float, default=60.0, help="stop after this many minutes without progress")
+p.add_argument("--seed", type=int, default=1)
+a = p.parse_args()
+
+gs.init(backend=gs.gpu, precision="32", logging_level="warning", performance_mode=True, seed=a.seed)
+from rsl_rl.runners import OnPolicyRunner
+
+from g1fk import core
+from g1fk.env import FreeKickEnv
+from g1fk.policy import train_cfg
+
+kernels = None
+if a.kernels:
+    from g1fk import kernels
+weights = dict(core.REWARDS)
+for item in a.set:
+    k, v = item.split("=")
+    assert k in weights, k
+    weights[k] = float(v)
+env = FreeKickEnv(a.num_envs, dict(randomize=a.randomize, obs_noise=a.obs_noise, reward_weights=weights),
+                  dict(substeps=a.substeps, randomizable=a.randomize), kernels)
+log_dir = Path("logs") / a.name
+log_dir.mkdir(parents=True, exist_ok=True)
+cfg = train_cfg(a.name, a.steps, a.entropy)
+(log_dir / "config.json").write_text(json.dumps(dict(args=vars(a), env=env.cfg, train=cfg), indent=1, default=str))
+runner = OnPolicyRunner(env, cfg, str(log_dir), device=str(gs.device))
+base = dict(attempts=0, env_steps=0, train_s=0.0)
+if a.resume:
+    infos = runner.load(a.resume) or {}
+    base.update({k: infos.get(k, 0) for k in base})
+    env.level = infos.get("level", 0.0)
+if a.level is not None:
+    env.level = a.level
+if a.reset_std:
+    with torch.no_grad():
+        for n, prm in runner.alg.get_policy().named_parameters():
+            if "std" in n:
+                prm.fill_(a.reset_std)
+
+start = time.time()
+best = dict(score=-1.0, at=start)
+jsonl = open(log_dir / "progress.jsonl", "a", buffering=1)
+
+
+class Stop(Exception):
+    pass
+
+
+def infos():
+    return dict(level=env.level, attempts=base["attempts"] + env.attempts, success=env.success_rate,
+                env_steps=base["env_steps"] + (env.steps_done * a.num_envs), train_s=base["train_s"] + time.time() - start)
+
+
+def callback(run, it, loss, stats):
+    now = time.time()
+    # Progress is curriculum level plus goal rate, so moving to harder shots never counts as getting worse.
+    score = env.level + env.success_rate
+    if score > best["score"] + 0.02:
+        best.update(score=score, at=now)
+        run.save(str(log_dir / "best.pt"), infos())
+    if it % 10 == 0:
+        log = {k: round(float(v), 4) for k, v in env.last_log.items()}
+        jsonl.write(json.dumps(dict(it=it, minutes=round((now - start) / 60, 2), **{
+            k: (round(v, 4) if isinstance(v, float) else v) for k, v in infos().items()}, **log)) + "\n")
+    if it % 100 == 0:
+        run.save(str(log_dir / "latest.pt"), infos())
+    if now - start > a.hours * 3600:
+        raise Stop(f"time cap of {a.hours} h")
+    if now - best["at"] > a.patience_min * 60:
+        raise Stop(f"no progress for {a.patience_min:.0f} min")
+
+
+runner.iteration_callbacks.append(callback)
+reason = "iteration limit"
+try:
+    runner.learn(a.iterations)
+except Stop as e:
+    reason = str(e)
+except KeyboardInterrupt:
+    reason = "interrupted"
+runner.save(str(log_dir / "final.pt"), infos())
+summary = dict(name=a.name, stopped=reason, run_minutes=round((time.time() - start) / 60, 1),
+               run_attempts=env.attempts, run_env_steps=env.steps_done * a.num_envs, **infos())
+(log_dir / "summary.json").write_text(json.dumps(summary, indent=1))
+print("DONE", json.dumps(summary))
