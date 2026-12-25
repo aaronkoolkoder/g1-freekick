@@ -34,6 +34,11 @@ Tensor policy(Tensor obs, Tensor mean, Tensor inv_std, std::vector<Tensor> w, st
     const int n = obs.size(0);
     auto act = torch::empty({n, 23}, obs.options());
     if (!n) return act;
+    // Weights are padded to these sizes (policy.cu), the FP16 bias is repeated for a tile of 16 robots.
+    const int64_t rows[4] = {512, 256, 128, 32}, cols[4] = {96, 512, 256, 128};
+    TORCH_CHECK(mean.numel() == 90 && inv_std.numel() == 90);
+    for (int i = 0; i < 4; ++i)
+        TORCH_CHECK(w[i].numel() == rows[i] * cols[i] && b[i].numel() == rows[i] * (fp16 ? 16 : 1), "wrong size for layer ", i);
     auto fill = [&](auto& p) {
         using T = std::remove_const_t<std::remove_pointer_t<std::remove_reference_t<decltype(p.w[0])>>>;
         p.mean = in(mean, "mean");

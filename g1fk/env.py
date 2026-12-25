@@ -169,12 +169,14 @@ class FreeKickEnv:
         self.prev_ball_pos[ids] = ball
         self.kick_step[ids] = 10**6
         self.episode_length_buf[ids] = 0
+        for b in self.k.blockers:
+            b.reset(ids, ball, target)
 
     def _randomize(self, ids):
         n = len(ids)
         mass, friction = self._rand(n, 0.40, 0.46), self._rand(n, 0.7, 1.3)
         self.ball.set_mass(mass, envs_idx=ids)
-        self.robot.set_friction_ratio(friction[:, None].expand(n, self.robot.n_links), envs_idx=ids)
+        self.k.ground.set_friction_ratio(friction[:, None], envs_idx=ids)  # the boot keeps its grip on the ball
         self.strength[ids] = self._rand(n, 0.9, 1.1)[:, None]
         self.delayed[ids] = torch.rand(n, 1, device=self.device) < 0.5
         self.dr[ids] = torch.stack((mass / BALL_MASS - 1, friction - 1, self.strength[ids, 0] - 1,

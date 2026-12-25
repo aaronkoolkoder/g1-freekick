@@ -46,3 +46,6 @@ One line each: decision, then reason.
 ## Video look
 - Dark grey gridded room, black-and-white panelled ball, one orange accent for the aim ring and "GOAL" - keeps attention on the kick, and the panels make spin visible. The aim ring marks the point the policy was asked to hit.
 - The set is visual only. The physics is the same as in training.
+
+## Boot friction
+- Boot on ball is 0.6 and feet on ground 1.0 - Genesis uses the larger friction of a pair, and the robot's own value had silently stayed at 1.0, so in runs 1-9 the boot gripped the ball harder than documented (0.75-1.19 with randomisation). Ground friction is now randomised through the ground, so it no longer changes the boot.

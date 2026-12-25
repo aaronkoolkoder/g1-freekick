@@ -20,6 +20,8 @@ p.add_argument("--num-envs", type=int, default=4096)
 p.add_argument("--distances", type=float, nargs="*", default=[2, 3, 4, 5, 6, 7, 8])
 p.add_argument("--angles", type=float, nargs="*", default=[-60, -40, -20, 0, 20, 40, 60])
 p.add_argument("--randomize", action="store_true", help="random physics, control delay and sensor noise, as in training")
+p.add_argument("--wall", type=int, default=0, metavar="PLAYERS", help="defensive wall on the near-post side")
+p.add_argument("--keeper", metavar="LEVEL", help="scripted goalkeeper: easy, medium, hard or DELAY,SPEED")
 p.add_argument("--seed", type=int, default=123)
 a = p.parse_args()
 
@@ -27,13 +29,18 @@ gs.init(backend=gs.gpu, precision="32", logging_level="error", performance_mode=
 from g1fk.env import FreeKickEnv, fast_ops
 from g1fk.policy import load_actor
 
-env = FreeKickEnv(a.num_envs, dict(randomize=a.randomize, level=1.0, loft=1.0, obs_noise=0.02 if a.randomize else 0.0), dict(randomizable=a.randomize), fast_ops)
+scene = dict(randomizable=a.randomize)
+if a.wall or a.keeper:
+    from g1fk.blockers import keeper_level
+    # Opponents move and are checked every physics substep (5 ms).
+    scene |= dict(wall=a.wall, keeper=keeper_level(a.keeper), split_substeps=True)
+env = FreeKickEnv(a.num_envs, dict(randomize=a.randomize, level=1.0, loft=1.0, obs_noise=0.02 if a.randomize else 0.0), scene, fast_ops)
 env.auto_reset = False
 actor = load_actor(a.policy, env)
 cells = [(d, ang) for d in a.distances for ang in a.angles]
 todo = torch.arange(len(cells), device=gs.device).repeat(a.per_cell)
 table = torch.tensor([(d, math.radians(x)) for d, x in cells], device=gs.device)
-rows = []
+rows, extra = [], []
 everyone = torch.arange(a.num_envs, device=gs.device)
 with torch.inference_mode():
     for start in range(0, len(todo), a.num_envs):
@@ -52,6 +59,11 @@ with torch.inference_mode():
             fell |= env.fell
         rows.append(torch.stack((cell.float(), env.goal.float(), fell.float(), env.max_speed, env.cross_err,
                                  env.kicked.float(), env.touched_body.float(), (env.goal & ~fell).float()), -1)[:m])
+        if env.k.blockers:
+            w, g = env.k.wall, env.k.keeper
+            none = torch.zeros_like(env.goal)
+            extra.append(torch.stack((w.touched if w else none, w.present if w else none, w.covers if w else none,
+                                      g.touched if g else none, env.high), -1)[:m])
 r = torch.cat(rows)
 out = []
 for i, (d, ang) in enumerate(cells):
@@ -62,8 +74,18 @@ for i, (d, ang) in enumerate(cells):
                     clean_goal=c[:, 7].mean().item(), target_error=c[g, 4].mean().item() if g.any() else None))
 result = dict(policy=a.policy, randomize=a.randomize, attempts=len(r), goal=r[:, 1].mean().item(),
               fall=r[:, 2].mean().item(), clean_goal=r[:, 7].mean().item(), cells=out)
+if extra:
+    x, goal = torch.cat(extra), r[:, 1] > 0
+    share = lambda m, of: dict(attempts=int(of.sum()), rate=(m & of).sum().item() / max(1, int(of.sum())))
+    every = torch.ones_like(goal)
+    result["opponents"] = dict(
+        wall=a.wall, keeper=scene["keeper"], hit_wall=share(x[:, 0], x[:, 1]), goal_wall_in_line=share(goal, x[:, 2]),
+        goal_wall_not_in_line=share(goal, x[:, 1] & ~x[:, 2]), keeper_touched=share(x[:, 3], every),
+        saved=share(x[:, 3] & ~goal, every), goal_high=share(goal, x[:, 4]), goal_low=share(goal, ~x[:, 4]))
 json.dump(result, open(a.out, "w"), indent=1)
 print(f"{len(r)} attempts, goal {100 * result['goal']:.1f}%, fall {100 * result['fall']:.1f}%")
+for key, v in result.get("opponents", {}).items():
+    print(f"  {key}: " + (f"{100 * v['rate']:.1f}% of {v['attempts']}" if isinstance(v, dict) else str(v)))
 for key in ("goal", "fall", "ball_speed", "target_error"):
     print(key)
     print("  dist " + " ".join(f"{x:6.0f}" for x in a.angles))

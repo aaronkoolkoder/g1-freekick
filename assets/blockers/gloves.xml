@@ -1,0 +1,11 @@
+<!-- The goalkeeper's gloves, the only part of the arms that stops the ball. The arms reach back along -y to the shoulder. -->
+<mujoco model="gloves">
+  <default><geom contype="2" conaffinity="2" rgba="1.0 0.42 0.16 1"/></default>
+  <worldbody>
+    <body name="gloves">
+      <geom name="gloves" type="box" size="0.05 0.12 0.13"/>
+      <geom name="arm_a" type="capsule" size="0.035" fromto="0 -0.1 0.07 0 -0.4 0.07" contype="0" conaffinity="0" rgba="0.78 0.78 0.80 1"/>
+      <geom name="arm_b" type="capsule" size="0.035" fromto="0 -0.1 -0.07 0 -0.4 -0.07" contype="0" conaffinity="0" rgba="0.78 0.78 0.80 1"/>
+    </body>
+  </worldbody>
+</mujoco>

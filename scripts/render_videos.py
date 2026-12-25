@@ -266,7 +266,10 @@ def render(a, kicks, chosen):
     gs.init(backend=gs.gpu, precision="32", logging_level="error", performance_mode=True)
     from g1fk.scene import KickScene
 
-    scene = KickScene(1, visuals=True, randomizable=False, cameras={
+    opponents = {}
+    if "blockers" in kicks.k:
+        opponents = dict(wall=int(kicks.k["wall"]), keeper=tuple(kicks.k["keeper"]) or None)
+    scene = KickScene(1, visuals=True, randomizable=False, **opponents, cameras={
         str(fov): dict(res=tuple(a.res), pos=(-6, 0, 2), lookat=(0, 0, 0.5), fov=fov, far=60.0) for fov in KEEPER_FOVS})
     k, dt = kicks.k, kicks.dt
     t = lambda x: torch.from_numpy(np.asarray(x, np.float32)[None]).to(gs.device)
@@ -280,6 +283,9 @@ def render(a, kicks, chosen):
         scene.ball_skin.set_qpos(t(k["ball"][e, step]))
         y, z = k["target"][e]
         scene.target_ring.set_qpos(t([0.0, y, z, 0.7071, 0.0, 0.7071, 0.0]))
+        for i, b in enumerate(b for group in scene.blockers for b in group.bodies):
+            b.set_pos(t(k["blockers"][e, step, i, :3]))
+            b.set_quat(t(k["blockers"][e, step, i, 3:]))
         scene.scene.visualizer.update(force=True)  # the state was set by hand, not by stepping
         return np.asarray(cam.render(antialiasing=True)[0]).reshape(a.res[1], a.res[0], 3)
 
@@ -298,7 +304,8 @@ def render(a, kicks, chosen):
         start = k["ball"][e, 0, :2]
         aim = np.array([-start[0], k["target"][e, 0] - start[1]])
         aim /= np.linalg.norm(aim)
-        result = ("GOAL" if k["goal"][e] else "MISS") if kicks.stayed_up[e] else "FELL" if not k["goal"][e] else "GOAL, FELL"
+        saved = not k["goal"][e] and "keeper_touched" in k and k["keeper_touched"][e]
+        result = ("SAVED" if kicks.stayed_up[e] else "SAVED, FELL") if saved else ("GOAL" if k["goal"][e] else "MISS") if kicks.stayed_up[e] else "FELL" if not k["goal"][e] else "GOAL, FELL"
         contact, decided = kicks.contact(e), kicks.decided(e)
         speed, spin = f"{k['speed'][e]:.1f} m/s", f"{kicks.spin(e) / (2 * np.pi):.1f} rev/s"
 

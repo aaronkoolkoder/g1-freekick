@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 BALL_RADIUS = 0.11
 BALL_MASS = 0.43
-BALL_FRICTION = 0.6
+BALL_FRICTION = 0.6  # with the grass and the boot; a pair of geoms gets the larger of its two values
+GROUND_FRICTION = 1.0  # under the feet
 ROLLING_FRICTION = 0.0187  # m, rolls 7.3 m in FIFA's ramp test (4-8 m allowed)
 BALL_CONTACT = (0.05, 0.18)  # time constant and damping ratio, 2 m drop rebounds 0.77 m (scripts/calibrate_ball.py)
 MAGNUS_MAX = 0.35  # cap on the lift coefficient; below it the coefficient equals the spin ratio r w / v
@@ -61,7 +62,7 @@ class KickScene:
     """The goal line is the plane x = 0, the goal is centred on y = 0 and shots travel towards +x."""
 
     def __init__(self, n_envs, substeps=4, rolling_friction=True, randomizable=True, solver_iterations=10,
-                 cameras=None, visuals=False, rendered_envs=(0,), split_substeps=False, net=False, rigid=None, env_spacing=(0.0, 0.0)):
+                 cameras=None, visuals=False, rendered_envs=(0,), split_substeps=False, net=False, rigid=None, wall=0, keeper=None, env_spacing=(0.0, 0.0)):
         self.n_envs = n_envs
         # With split_substeps every physics substep is its own scene step, so its state can be recorded.
         self.inner = substeps if split_substeps else 1
@@ -87,7 +88,7 @@ class KickScene:
             from . import looks
         self.ground = add(
             gs.morphs.Plane(contype=GROUND, conaffinity=GROUND, plane_size=(40.0, 40.0), tile_size=(2.0, 2.0)),
-            material=gs.materials.Rigid(friction=0.8),
+            material=gs.materials.Rigid(friction=GROUND_FRICTION),
             surface=looks.floor_surface() if visuals else None,
         )
         # The ball has its own copy of the ground, so it can bounce without making the feet springy.
@@ -122,14 +123,30 @@ class KickScene:
             material=gs.materials.Rigid(friction=BALL_FRICTION, friction_rolling=ROLLING_FRICTION),
             surface=gs.surfaces.Rough(color=(0.9, 0.9, 0.9)),
         )
-        self.robot = add(gs.morphs.MJCF(file=str(ROOT / "assets/g1/g1_kick.xml"), pos=(-3.4, 0, 0)))
+        self.robot = add(gs.morphs.MJCF(file=str(ROOT / "assets/g1/g1_kick.xml"), pos=(-3.4, 0, 0)),
+                         material=gs.materials.Rigid(friction=BALL_FRICTION))
+        # Optional opponents, see blockers.py: the number of wall players, the keeper's (reaction delay, top speed).
+        self.wall = self.keeper = None
+        if wall or keeper:
+            from . import blockers
+            self.wall = blockers.Wall(self.scene, wall) if wall else None
+            self.keeper = blockers.Keeper(self.scene, *keeper) if keeper else None
+        self.blockers = [b for b in (self.wall, self.keeper) if b]
         self.cameras = {k: self.scene.add_camera(**v) for k, v in (cameras or {}).items()}
         self.scene.build(n_envs=n_envs, env_spacing=env_spacing)
+        for b in self.blockers:
+            b.build(self)
 
         for entity in (self.ball, self.ball_ground, *self.goal):
             for geom in entity.geoms:
                 p = geom.get_sol_params().clone()
                 p[..., 0], p[..., 1] = BALL_CONTACT
+                geom.set_sol_params(p)
+
+        for body in (e for b in self.blockers for e in b.bodies):
+            for geom in body.geoms:
+                p = geom.get_sol_params().clone()
+                p[..., 0], p[..., 1] = blockers.CONTACT
                 geom.set_sol_params(p)
 
         for entity in self.net:
@@ -158,6 +175,8 @@ class KickScene:
         cl_over_ratio = (MAGNUS_MAX * speed / surface.clamp_min(1e-3)).clamp_max(1.0)
         force = BALL_AIR * (-drag_coefficient(speed) * speed * v + BALL_RADIUS * cl_over_ratio * cross)
         for _ in range(self.inner):
+            for b in self.blockers:
+                b.before_substep()
             self.scene.sim.rigid_solver.apply_links_external_wrench(force[:, None], links_idx=[self.ball.base_link_idx])
             self.scene.step()
             if self.on_substep:

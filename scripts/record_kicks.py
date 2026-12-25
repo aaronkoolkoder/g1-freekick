@@ -57,6 +57,8 @@ if __name__ == "__main__":
     p.add_argument("--seed", type=int, default=7)
     p.add_argument("--close", action="store_true", help="only an easy 2.3 m shot, to look at early policies")
     p.add_argument("--loft", type=float, help="height curriculum for the aim points, default: what the policy reached")
+    p.add_argument("--wall", type=int, default=0, metavar="PLAYERS", help="defensive wall on the near-post side")
+    p.add_argument("--keeper", metavar="LEVEL", help="scripted goalkeeper: easy, medium, hard or DELAY,SPEED")
     p.add_argument("--top-z", type=float, default=1.35, help="aimed height for the top_corner position")
     a = p.parse_args()
     if a.close:
@@ -66,7 +68,11 @@ if __name__ == "__main__":
     from g1fk.policy import load_actor
 
     n = a.tries * len(POSITIONS)
-    env = FreeKickEnv(n, dict(level=1.0), dict(split_substeps=True, randomizable=False, net=True), fast_ops)
+    scene = dict(split_substeps=True, randomizable=False, net=True)
+    if a.wall or a.keeper:
+        from g1fk.blockers import keeper_level
+        scene |= dict(wall=a.wall, keeper=keeper_level(a.keeper))
+    env = FreeKickEnv(n, dict(level=1.0), scene, fast_ops)
     env.auto_reset = False
     actor = load_actor(a.policy, env)
     saved = torch.load(a.policy, map_location="cpu", weights_only=False).get("infos") or {}
@@ -86,6 +92,11 @@ if __name__ == "__main__":
     net, advance = Net(env), env.k.scene.step
     env.k.scene.step = lambda: (net(), advance())
     env.k.on_substep = lambda: (robot.append(env.robot.get_qpos().cpu()), ball.append(env.ball.get_qpos().cpu()))
+    more, moves = {}, []
+    if env.k.blockers:
+        poses = lambda: torch.cat([b.poses for b in env.k.blockers], 1).cpu()
+        moves, record = [poses()], env.k.on_substep
+        env.k.on_substep = lambda: (record(), moves.append(poses()))
     fell_at = torch.full((n,), 10**6, device=gs.device)
     obs = env.get_observations()
     with torch.inference_mode():
@@ -93,12 +104,15 @@ if __name__ == "__main__":
             obs = env.step(actor(obs))[0]
             fell_at = torch.where(env.fell & (fell_at == 10**6), i, fell_at)
     joints = sorted((j for j in env.robot.joints if j.n_qs == 1), key=lambda j: j.qs_idx_local[0])
+    if moves:  # poses of the wall players, then the keeper's body and gloves: (kick, time, body, 7)
+        more = dict(blockers=torch.stack(moves, 1).numpy(), wall=a.wall, keeper=np.array(scene["keeper"] or ()))
+        more |= {f"{k}_touched": b.touched.cpu().numpy() for k, b in (("wall", env.k.wall), ("keeper", env.k.keeper)) if b}
     np.savez_compressed(
         a.out, robot=torch.stack(robot, 1).numpy(), ball=torch.stack(ball, 1).numpy(), position=which.cpu().numpy(),
         names=np.array(list(POSITIONS)), joints=np.array([j.name for j in joints]), goal=env.goal.cpu().numpy(),
         fell_at=fell_at.cpu().numpy(),
         kick_step=env.kick_step.cpu().numpy(), speed=env.max_speed.cpu().numpy(), target=env.target.cpu().numpy(),
-        cross=env.cross_yz.cpu().numpy(), error=env.cross_err.cpu().numpy(), high=env.high.cpu().numpy(), dt=0.005)
+        cross=env.cross_yz.cpu().numpy(), error=env.cross_err.cpu().numpy(), high=env.high.cpu().numpy(), dt=0.005, **more)
     for i, name in enumerate(POSITIONS):
         m = which == i
         g = m & env.goal
