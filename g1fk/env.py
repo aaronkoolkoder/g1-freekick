@@ -7,7 +7,7 @@ from tensordict import TensorDict
 
 import genesis as gs
 
-from . import core, style
+from . import core, flow, style
 
 try:
     from . import kernels as fast_ops
@@ -18,6 +18,7 @@ from .scene import BALL_MASS, BALL_RADIUS, CONTROL_DT, GOAL_HEIGHT, GOAL_WIDTH, 
 DEFAULTS = dict(
     episode_s=4.0,
     style=None,  # reference kick (scripts/make_reference.py) to move like, replaces the pose and arms rewards
+    flow=0.0,  # weight of the rewards for one continuous kick, see flow.py
     settle_s=2.0,  # keep balancing this long after the kick before the episode may end
     action_scale=0.25,
     dist_min=2.0,
@@ -74,11 +75,12 @@ class FreeKickEnv:
         mid, half = (lo + hi) / 2, (hi - lo) / 2
         self.q_lo, self.q_hi = mid - 0.95 * half, mid + 0.95 * half
         self.motor_q_idx = [r.get_joint(n).qs_idx_local[0] for n in JOINT_NAMES]
+        self.after_kick = [list(core.REWARDS).index(k) for k in ("stance", "recover")]
+        self.flow = flow.Flow(num_envs, self.device) if self.cfg["flow"] else None
         if self.cfg["style"]:
             self.cfg["reward_weights"] = {**self.cfg["reward_weights"], "pose": 0.0, "arms": 0.0}
             self.style = style.Reference(np.load(self.cfg["style"]), self.device)
             self.style_weights = torch.tensor(list(style.TRACKING.values()), device=self.device)
-            self.after_kick = [list(core.REWARDS).index(k) for k in ("stance", "recover")]
             self.shot_yaw = torch.zeros(num_envs, device=self.device)
             self.style_sums = torch.zeros(num_envs, len(style.TRACKING), device=self.device)
         self.weights = torch.tensor([self.cfg["reward_weights"][k] for k in core.REWARDS], device=self.device)
@@ -183,6 +185,8 @@ class FreeKickEnv:
         self.prev_ball_pos[ids] = ball
         self.kick_step[ids] = 10**6
         self.episode_length_buf[ids] = 0
+        if self.flow:
+            self.flow.reset(ids, ball, target)
         for b in self.k.blockers:
             b.reset(ids, ball, target)
 
@@ -227,15 +231,20 @@ class FreeKickEnv:
             cross_err=self.cross_err, dq_max=self.k.speed_limit, last_dq=self.last_dq, **ev,
         )
         reward, terms = self.ops.compute_rewards(state, self.weights, self.dt)
-        if self.cfg["style"]:
+        if self.cfg["style"] or self.flow:  # no reward for feet together while the leg follows through
             since = state["time"] - self.kick_step * self.dt
-            early = self.kicked & (since < style.FOLLOW)
+            early = self.kicked & (since < (style.FOLLOW if self.cfg["style"] else flow.FOLLOW_S))
             dropped = terms[:, self.after_kick] * early[:, None]
             terms[:, self.after_kick] -= dropped
+            reward = reward - dropped.sum(-1)
+        if self.flow:
+            reward = reward + self.cfg["flow"] * self.flow.rewards(
+                self.foot_pos[:, 1], self.foot_vel[:, 1], self.kicked, since, ev["shot"] * ev["ready"], ev["shot_speed"]).sum(-1)
+        if self.cfg["style"]:
             extra, parts = style.tracking_rewards(
                 dict(state, base_quat=self.base_quat, shot_yaw=self.shot_yaw, kick_time=self.kick_step * self.dt),
                 self.style, self.style_weights, self.dt)
-            reward = reward - dropped.sum(-1) + extra
+            reward = reward + extra
             self.style_sums += parts
         self.episode_sums += terms
 
@@ -351,6 +360,8 @@ class FreeKickEnv:
         log = {f"reward/{k}": v for k, v in zip(core.REWARDS, self.episode_sums[ids].mean(0))}
         if self.cfg["style"]:
             log |= {f"reward/{k}": v for k, v in zip(style.TRACKING, self.style_sums[ids].mean(0))}
+        if self.flow:
+            log |= dict(zip(("reward/flow_unbroken", "reward/flow_through"), self.flow.sums[ids].mean(0)))
         ng = goal.sum().clamp_min(1)
         log |= {
             "kick/goal_rate": goal.mean(), "kick/touch_rate": kicked.mean(),

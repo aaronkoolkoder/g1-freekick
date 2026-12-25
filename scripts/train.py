@@ -29,6 +29,7 @@ p.add_argument("--kernels", action="store_true", help="use the CUDA kernels in p
 p.add_argument("--entropy", type=float, default=0.004)
 p.add_argument("--set", nargs="*", default=[], help="reward overrides, e.g. goal=20 fall=-10")
 p.add_argument("--style", help="reference kick to move like, see scripts/make_reference.py")
+p.add_argument("--flow", type=float, default=0.0, help="weight of the rewards for one continuous kick")
 p.add_argument("--far-bias", type=float, default=1.0, help="below 1: more long shots")
 p.add_argument("--inswing", type=float, default=0.5, help="share of kicks aimed at the right post")
 p.add_argument("--patience-min", type=float, default=60.0, help="stop after this many minutes without progress")
@@ -51,7 +52,7 @@ for item in a.set:
     k, v = item.split("=")
     assert k in weights, k
     weights[k] = float(v)
-env = FreeKickEnv(a.num_envs, dict(randomize=a.randomize, obs_noise=a.obs_noise, reward_weights=weights, style=a.style,
+env = FreeKickEnv(a.num_envs, dict(randomize=a.randomize, obs_noise=a.obs_noise, reward_weights=weights, style=a.style, flow=a.flow,
                                               far_bias=a.far_bias, inswing_share=a.inswing),
                   dict(substeps=a.substeps, randomizable=a.randomize), kernels)
 log_dir = Path("logs") / a.name

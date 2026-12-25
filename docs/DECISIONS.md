@@ -58,3 +58,6 @@ One line each: decision, then reason.
 - The recording is not in this repository, only the script that converts it - it belongs to RoboNaldo (OpenDriveLab, MIT licence), and its source video is not named there.
 - Curl is rewarded up to the spin where more would not bend the ball further at that speed, and no longer up to a fixed 30 rad/s - the lift of a spinning ball levels off.
 - The soft speed limit went from 9.5 to 11.5 m/s and long shots are drawn more often - the curl needs distance to show.
+
+## One continuous kick
+- Two one-off rewards per kick, for a forward swing that never slows down before contact and for a leg that carries on 45 cm past the ball - after run 10 the foot hesitated on the way to the ball (2.6, then 1.0, then 5.4 m/s) and stopped 0.1 s after contact. They are paid once per kick, so swinging twice or holding the leg out earns nothing more.
