@@ -49,3 +49,6 @@ One line each: decision, then reason.
 
 ## Boot friction
 - Boot on ball is 0.6 and feet on ground 1.0 - Genesis uses the larger friction of a pair, and the robot's own value had silently stayed at 1.0, so in runs 1-9 the boot gripped the ball harder than documented (0.75-1.19 with randomisation). Ground friction is now randomised through the ground, so it no longer changes the boot.
+
+## Ground under feet and ball
+- The collision bits of the robot and ball models are applied across the whole scene - by default Genesis applies them only inside each loaded model, so until run 10 the feet also stood on the ball's springy ground and the ball also hit the hard one. `tests/test_env.py` checks the real contacts now. On the fixed physics the run 9 policy fell from 92% to 74% goals (192 kicks without randomisation), so it was trained again.

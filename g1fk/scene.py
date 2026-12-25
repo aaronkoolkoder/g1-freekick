@@ -133,6 +133,9 @@ class KickScene:
             self.keeper = blockers.Keeper(self.scene, *keeper) if keeper else None
         self.blockers = [b for b in (self.wall, self.keeper) if b]
         self.cameras = {k: self.scene.add_camera(**v) for k, v in (cameras or {}).items()}
+        # Genesis would apply the collision bits of a loaded model only between its own parts, so the feet would also stand on
+        # the ball's springy ground and the ball would also hit the hard one.
+        self.ball._is_local_collision_mask = self.robot._is_local_collision_mask = False
         self.scene.build(n_envs=n_envs, env_spacing=env_spacing)
         for b in self.blockers:
             b.build(self)
