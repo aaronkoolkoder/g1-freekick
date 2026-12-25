@@ -1,0 +1,57 @@
+{
+ "note": "Medians over the goals in two recordings of 384 kicks each, made while run 8 (natural) was training, with the old boot friction. Bend is the sideways distance between where the ball crossed the goal line and where the straight launch direction points. Measured from the 5 ms states of scripts/record_kicks.py.",
+ "recordings": [
+  [
+   {
+    "distance": "<4 m",
+    "goals": 64,
+    "ball_speed": 10.3,
+    "sidespin": 29,
+    "bend_cm": 2,
+    "bend_cm_90th_percentile": 6
+   },
+   {
+    "distance": "4-6 m",
+    "goals": 248,
+    "ball_speed": 10.4,
+    "sidespin": 28,
+    "bend_cm": 11,
+    "bend_cm_90th_percentile": 18
+   },
+   {
+    "distance": ">=6 m",
+    "goals": 61,
+    "ball_speed": 10.4,
+    "sidespin": 30,
+    "bend_cm": 36,
+    "bend_cm_90th_percentile": 38
+   }
+  ],
+  [
+   {
+    "distance": "<4 m",
+    "goals": 63,
+    "ball_speed": 10.3,
+    "sidespin": 27,
+    "bend_cm": 2,
+    "bend_cm_90th_percentile": 7
+   },
+   {
+    "distance": "4-6 m",
+    "goals": 250,
+    "ball_speed": 10.5,
+    "sidespin": 26,
+    "bend_cm": 12,
+    "bend_cm_90th_percentile": 19
+   },
+   {
+    "distance": ">=6 m",
+    "goals": 60,
+    "ball_speed": 10.1,
+    "sidespin": 30,
+    "bend_cm": 38,
+    "bend_cm_90th_percentile": 42
+   }
+  ]
+ ]
+}

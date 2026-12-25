@@ -6,8 +6,11 @@ TODO_FINAL: GIF of the best shot
 [Genesis](https://github.com/Genesis-Embodied-AI/genesis-world) on one desktop GPU, with custom CUDA kernels in the training loop.
 
 The robot stands next to a still ball, 2 to 8 m from goal and up to 60° to either side. It is given a point near a post, low or in the
-top corner, and has to hit it with the inside of its right boot, with a wind-up and some curl, and stay on its feet. Nothing about
-the kick was animated or recorded. It came from trial and error, guided by rewards.
+top corner, and has to hit it and stay on its feet.
+
+The style of the kick is designed, and the movement is learned. The robot starts side-on to the shot, and separate rewards ask for a wind-up, the inside of the right
+boot and curl. How to move 23 joints to do that and still score came from millions of simulated kicks.
+TODO_FINAL: say whether the final policy also learned from a recorded human kick, with source and licence.
 
 **Hardware:** RTX 2080 Ti (11 GB), Ryzen 9 3950X, 64 GB RAM, Windows 11 with WSL2 (Ubuntu 24.04).
 
@@ -24,14 +27,32 @@ TODO_FINAL: table by distance, with goals, distance from the aim point, ball spe
 | Kicks in training | TODO_FINAL |
 | Training time | TODO_FINAL |
 
-Every position gets 200 kicks. The aim points are the full-height ones used at the end of training. How training went:
+Every position gets 200 kicks at full-height aim points.
 
 ![Learning curves](docs/img/learning_curves.png)
 
-TODO_FINAL: redraw the learning curves for the final policy. The chart above ends before the last training runs.
+These are runs 6 to 9 of the [training log](docs/TRAINING_LOG.md). The rates include the random noise used for exploration. TODO_FINAL: add the later runs.
 
-What it cannot do: it always kicks right-footed from a standing start, it is told exactly where the ball is instead of seeing it, there is no
-goalkeeper or wall, and it has never run on a real robot. TODO_FINAL: weakest positions and how well it hits the top corners.
+**All results up to run 9 come from a simulation with too much grip between boot and ball** (friction 1.0, not the intended 0.6). That makes the ball easier to
+spin and steer. The later runs use the right value.
+
+**Against opponents.** The policy never saw a goalkeeper or a wall in training. An earlier policy (run 8, old friction) was tested against both, with 450 kicks each:
+
+| Opponent | All | 3 m | 4.5 m | 6 m |
+|---|---:|---:|---:|---:|
+| none | 92% | 99% | 89% | 88% |
+| easy keeper | 87% | 99% | 90% | 72% |
+| medium keeper | 64% | 99% | 76% | 18% |
+| hard keeper | 50% | 98% | 50% | 1% |
+| wall of 2 | 32% | 46% | 31% | 21% |
+| wall of 2 and medium keeper | 27% | 47% | 29% | 5% |
+
+It does not play around the wall: it scored with 5% of the kicks whose aim point was behind it. TODO_FINAL: the same with the final policy.
+
+**Curl.** Shots from 6 m and more bent by 36-38 cm, and shots from 4 to 6 m by 11-12 cm (median, run 8, old friction). TODO_FINAL: bend of the final policy.
+
+**Limits.** It always kicks right-footed from a standing start, it is told exactly where the ball is, and it has never run on a real robot. The ball's bounce and roll match
+FIFA's turf tests, but the contact between boot and ball was never checked against a real kick. TODO_FINAL: weakest positions.
 
 ## Videos
 
@@ -39,43 +60,39 @@ TODO_FINAL: links to the highlight reel and to the clips for each position and c
 
 ## CUDA kernels
 
-Four kernels written for this project replace PyTorch code in the training loop. Each one is tested against the PyTorch version.
-At 4,096 robots:
-
-| Kernel | PyTorch | Own kernel | Speedup |
-|---|---:|---:|---:|
-| Ball flight prediction | 597 ms | 0.451 ms | 1,325x |
-| All rewards | 1.48 ms | 0.013 ms | 110x |
-| All observations | 0.772 ms | 0.024 ms | 32x |
-| Policy network, FP16 on tensor cores | 0.434 ms | 0.191 ms | 2.3x |
-| Policy network, FP32 | 0.434 ms | 1.14 ms | 0.4x (slower) |
-
-**The whole training loop went from 11,814 to 52,147 robot steps per second, 4.4x faster.**
+Four kernels written for this project replace PyTorch maths, and each one is tested against the PyTorch version.
+**They make training 3.9 to 4.3 times faster.** The loop went from 11,814 to 52,147 robot steps per second, which is 4.4x, but part of that is variation
+between the two runs. Each configuration was measured once.
 
 ![Where the training time goes](docs/img/loop_profile.png)
 
-That number needs context. Nearly all of the gain comes from the flight predictor, which was a very inefficient loop in PyTorch. The reward
-and observation kernels alone would have gained about 1%. The policy kernels are not used in training: PyTorch in FP16 is faster still
-(0.105 ms), and the network is under 2% of the loop anyway. A small part of the 4.4x (the kernels explain 3.9x to 4.3x) is variation between the two
-runs. Details and the Amdahl's law calculation are in [docs/KERNELS.md](docs/KERNELS.md).
+| Kernel | Timed alone | In the training loop | Share of the PyTorch loop |
+|---|---:|---:|---:|
+| ball flight | 1,325× | 1,795× | 73.4% |
+| reward | 110× | 16× | 0.6% |
+| observation | 32× | 7.0× | 0.3% |
 
-**Two later changes.** Running 8,192 robots instead of 4,096 raised the loop to 73,447 steps per second (with rsl_rl's own PPO update). Recording that update as a
-CUDA Graph cut it from 238 to 189 ms in a separate test at 4,096 robots. The final run uses both. TODO_FINAL: speed of the whole loop with both.
+Inside the loop every call also pays for Python and for waiting on the GPU, so the small kernels gain less there. Nearly all of the benefit comes from ball flight, and
+that comparison flatters the kernel: the PyTorch version always computes all 400 time steps, while the kernel stops when a ball has crossed the line.
+
+The fourth kernel runs the policy network, on tensor cores in its FP16 version. Training does not use it, because the network is under 2% of the loop. TODO_FINAL: its timings
+after the rewrite.
+
+Two more changes came later. With 8,192 robots instead of 4,096 the loop reached 73,447 steps per second. Recording the PPO update as a CUDA Graph cut it from 238 to
+189 ms in a separate test. TODO_FINAL: speed of the whole loop with both.
+
+How the kernels work, all measurements and the Amdahl's law calculation are in [docs/KERNELS.md](docs/KERNELS.md).
 
 ## What I learned
 
-1. **A policy is only as good as its physics.** An early policy scored 97% in evaluation, but with an unrealistic ball: it could bounce back
-   faster than it arrived and rolled about twice too far. I calibrated the ball against FIFA's turf tests and trained again from scratch.
-2. **The starting position can matter as much as the reward.** Standing square to the target, the robot poked the ball with the outside of its
-   foot. After turning the body 34° away from the shot, along with the new ball and stronger swing and speed rewards, it struck with the inside.
-3. **Starting over worked where fine-tuning did not.** Continuing from a policy that snapped at the ball never produced a wind-up. A new run did, and
-   goals from 7 m rose from 69% to 88%. It is not a clean comparison, because the rewards and the training time also differed.
-4. **Profile before optimising.** One stage was 73% of the loop. Making it fast was worth 3.8x, while a 110x faster reward kernel was barely
-   noticeable. Now physics is 62% of the time and faster maths would gain nothing.
-5. **The robot does what is rewarded, not what is meant.** When high targets started only slightly above the low ones, it ignored them
-   and shot low. They had to start clearly higher.
-6. **A speed test has to check that the work was done.** The FP16 version of the learner looked much faster in the training loop, but every update in it had
-   overflowed and been skipped. I deleted those numbers and trained in FP32.
+1. **Check the physics the simulator really uses.** An early policy scored 97%, but its ball could bounce back faster than it arrived and rolled about twice too far. Much later I
+   found that the boot had more grip than I had set, because Genesis takes the larger friction value of two touching parts.
+2. **Technique had to be designed.** Standing square to the target, the robot poked the ball with the outside of its foot. It used the inside after I had turned the starting
+   position by 34°, made the ball realistic and strengthened the swing and speed rewards. The wind-up appeared only once early kicks stopped earning technique points.
+3. **Profile first.** One stage was 73% of the training time. Speeding it up mattered, and a reward kernel that is 110x faster on its own did not.
+4. **Too much exploration hides progress.** The bonus for randomness kept growing the noise, and the goal rate stuck at about 84%. With a smaller bonus it reached about 95%,
+   partly because the kicks were steadier.
+5. **A speed test has to check that the work was done.** An FP16 version of the learner looked much faster, but every update in it had overflowed and been skipped.
 
 The full history, including the runs that failed, is in [docs/TRAINING_LOG.md](docs/TRAINING_LOG.md).
 
@@ -100,6 +117,7 @@ python scripts/train.py --name my_run_2 --num-envs 8192 --kernels --randomize --
 
 ```bash
 python scripts/evaluate.py logs/my_run/best.pt --out docs/data/eval.json --per-cell 200
+python scripts/evaluate.py logs/my_run/best.pt --out docs/data/keeper.json --keeper medium --wall 2    # against opponents
 python scripts/make_charts.py --runs my_run my_run_2
 ```
 
@@ -121,7 +139,7 @@ python scripts/profile_loop.py logs/my_run/best.pt --ops cuda --out docs/data/lo
 
 ## Documentation
 
-- [Environment](docs/ENVIRONMENT.md): observations, actions, rewards, curriculum, randomisation, ball physics
+- [Environment](docs/ENVIRONMENT.md): observations, actions, rewards, curriculum, randomisation, ball physics, goalkeeper and wall
 - [Kernels](docs/KERNELS.md): how each one works, tests, benchmarks
 - [Training log](docs/TRAINING_LOG.md): every run and what came of it
 - [Decisions](docs/DECISIONS.md): choices and reasons

@@ -1,4 +1,4 @@
-/home/aaron/code/g1-freekick/.venv/lib/python3.12/site-packages/quadrants/_warnings.py:11: UserWarning: cannot create weak reference to 'tuple' object. Quadrants cannot use this object as a weak cache key. For a slotted dataclass, use @dataclass(slots=True, weakref_slot=True). For a regular class with __slots__, include "__weakref__" in its slots.
+.venv/lib/python3.12/site-packages/quadrants/_warnings.py:11: UserWarning: cannot create weak reference to 'tuple' object. Quadrants cannot use this object as a weak cache key. For a slotted dataclass, use @dataclass(slots=True, weakref_slot=True). For a regular class with __slots__, include "__weakref__" in its slots.
   warnings.warn(message)
 wall ms/step 72.2  steps/s 56739
 =========================================================================

@@ -2,6 +2,10 @@
 
     python scripts/make_charts.py                              # everything there is data for
     python scripts/make_charts.py --runs topcorner loft        # learning curves of a run and its continuation
+    python scripts/make_charts.py --policy                     # also the policy kernels, see below
+
+The policy kernels were rewritten after docs/data/kernel_bench.json was first measured, so their timings are only shown
+with --policy, once scripts/bench_kernels.py has been run again.
 
 Anything whose data file is missing is skipped and named. No GPU needed.
 """
@@ -23,7 +27,11 @@ p.add_argument("--eval", type=Path, default=ROOT / "docs/data/eval.json")
 p.add_argument("--bench", type=Path, default=ROOT / "docs/data/kernel_bench.json")
 p.add_argument("--profile", type=Path, default=ROOT / "docs/data/loop_profile.jsonl")
 p.add_argument("--learner", type=Path, default=ROOT / "docs/data/ppo_bench.json")
-p.add_argument("--runs", nargs="*", default=["topcorner", "loft"], help="runs in logs/, each continuing the one before")
+p.add_argument("--sweep", type=Path, default=ROOT / "docs/data/physics_sweep.jsonl")
+p.add_argument("--opponents", type=Path, default=ROOT / "docs/data/opponents.json")
+p.add_argument("--bend", type=Path, default=ROOT / "docs/data/bend.json")
+p.add_argument("--policy", action="store_true", help="include the policy kernels, after a new kernel benchmark")
+p.add_argument("--runs", nargs="*", default=["topcorner", "loft", "natural", "smooth"], help="runs in logs/, each continuing the one before")
 p.add_argument("--robots", type=int, default=4096, help="batch size shown in the kernel and profile charts")
 p.add_argument("--out", type=Path, default=ROOT / "docs/img")
 a = p.parse_args()
@@ -127,18 +135,23 @@ def learning(runs):
     for name in runs:
         # Only iterations with finished kicks carry statistics. train_s and attempts continue across a resumed run.
         part = [r for r in read_jsonl(ROOT / "logs" / name / "progress.jsonl") if "kick/goal_rate" in r]
+        # The averages start from nothing after a restart, so leave out the first 5,000 kicks.
         starts.append((part[0]["train_s"] / 60, name))
+        part = [r for r in part if not rows or r["attempts"] > ended + 5000]
         rows += part
-        done = ROOT / "logs" / name / "summary.json"
+        done, ended = ROOT / "logs" / name / "summary.json", part[-1]["attempts"]
         if done.exists():
             s = json.loads(done.read_text())
+            ended = s["attempts"]
             stats.append([name, f"{s['run_minutes']:.1f} min", f"{s['run_attempts']:,}", f"{s['run_env_steps'] / 1e6:.1f} M"])
     x = np.array([r["train_s"] for r in rows]) / 60
     if (np.diff(x) < 0).any():
         raise SystemExit(f"{runs} do not continue each other: training time jumps back")
     col = lambda key, k=1.0: k * np.array([r.get(key, np.nan) for r in rows], dtype=float)
+    top = np.where(col("loft") > 0, col("kick/top_rate", 100), np.nan)  # before that the high targets were hardly high
     panels = [
-        ("Goals, %, running average", [("", col("success", 100), BLUE)], (0, 100)),
+        ("Goals, %, running average", [("all kicks", col("success", 100), BLUE),
+                                       ("top-corner kicks, within 0.3 m of the aimed height", top, ORANGE)], (0, 100)),
         ("Difficulty, % of the full range", [("distance and angle", col("level", 100), BLUE),
                                              ("height of top-corner targets", col("loft", 100), ORANGE)], (0, 105)),
         ("Top ball speed, m/s", [("", col("kick/ball_speed"), BLUE)], (0, None)),
@@ -156,7 +169,7 @@ def learning(runs):
         for t, name in starts[1:]:
             ax.axvline(t, color=MUTED, linewidth=1)
             if ax is axes[0]:
-                ax.annotate(f"continues as “{name}”", (t, 0), (5, 6), textcoords="offset points", fontsize=9, color=MUTED)
+                ax.annotate(f"“{name}”", (t, 0), (5, 6), textcoords="offset points", fontsize=9, color=MUTED)
     axes[-1].set_xlabel(f"training time, minutes ({rows[-1]['attempts']:,} kicks in total)")
     save(fig, "learning_curves.png")
     table("Training runs", ["Run", "Time", "Kicks", "Environment steps"], stats)
@@ -169,40 +182,46 @@ LABELS = {"pytorch": "PyTorch", "torch_compile": "torch.compile", "cuda_graph": 
 times = lambda v: f"{v:,.0f}×" if v >= 10 else f"{v:.1f}×"
 
 
+def latest(path, ops):
+    """The newest full-loop profile with rsl_rl's learner and default physics settings."""
+    rows = [r for r in read_jsonl(path) if r["ops"] == ops and r["robots"] == a.robots and not r["rigid"]
+            and r.get("learner", "rsl_rl") == "rsl_rl"]
+    return rows[-1] if rows else None
+
+
+STAGE = {"ball flight": "shot prediction", "reward": "reward maths", "observation": "observation maths"}
+
+
 def kernels(path):
     bench = json.loads(path.read_text())
-    rows = []
-    for r in bench:
-        for k, ms in r["ms"].items():
-            if k != "pytorch":
-                rows.append((r["kernel"], r["robots"], k, r["speedup"][k]))
-    shown = [r for r in rows if r[1] == a.robots]
-    shown.sort(key=lambda r: (r[0] == "policy", -r[3]))
-
-    fig, ax = plt.subplots(figsize=(8.6, 0.44 * len(shown) + 1.0))
-    y = np.arange(len(shown))[::-1]
-    for own, color, label in ((True, BLUE, "own CUDA kernel"), (False, ORANGE, "same network, other PyTorch modes")):
-        at = [i for i, r in enumerate(shown) if r[2].startswith("cuda") and r[2] != "cuda_graph"] if own else \
-             [i for i, r in enumerate(shown) if not r[2].startswith("cuda") or r[2] == "cuda_graph"]
-        ax.scatter([shown[i][3] for i in at], y[at], s=70, color=color, edgecolor=SURFACE, linewidth=1.5, label=label, zorder=3)
-    for r, yy in zip(shown, y):
-        ax.annotate(times(r[3]), (r[3], yy), (9, 0), textcoords="offset points", va="center", fontsize=9.5)
-    ax.axvline(1, color=MUTED, linewidth=1.5, dashes=(6, 4), zorder=1)
-    ax.annotate("PyTorch, 1×", (1, 1), (0, 4), xycoords=("data", "axes fraction"), textcoords="offset points", ha="center",
-                fontsize=9, color=MUTED)
-    ax.set_xscale("log")
-    ax.set_xlim(0.2, 4000)
-    ticks = (0.3, 1, 10, 100, 1000)
-    ax.set_xticks(ticks, [f"{v:g}×" if v < 1000 else "1,000×" for v in ticks])
-    ax.minorticks_off()
-    ax.set_yticks(y, [r[0] if r[2] == "cuda" else f"policy: {LABELS[r[2]]}" for r in shown], color=INK)
-    ax.set_ylim(-0.7, len(shown) - 0.3)
-    ax.grid(axis="y", visible=False)
-    ax.spines["left"].set_visible(False)
-    ax.set_xlabel("speed compared with the plain PyTorch version (log scale)")
-    ax.legend(loc="lower right", fontsize=9)
-    ax.set_title(f"Kernel speed at {a.robots:,} robots", loc="left", fontsize=12, fontweight="bold", pad=24)
-    save(fig, "kernel_speedup.png")
+    old, new = (latest(a.profile, ops) if a.profile.exists() else None for ops in ("torch", "cuda"))
+    alone = {r["kernel"]: r for r in bench if r["robots"] == a.robots}
+    if old and new:
+        loop = {k: old["stages_ms"][v] / new["stages_ms"][v] for k, v in STAGE.items()}
+        fig, ax = plt.subplots(figsize=(8.6, 2.6))
+        y = np.arange(len(STAGE))[::-1]
+        single = [alone[k]["speedup"]["cuda"] for k in STAGE]
+        ax.hlines(y, [min(p) for p in zip(single, loop.values())], [max(p) for p in zip(single, loop.values())],
+                  color=GRID, linewidth=2, zorder=2)
+        for values, color, label, dy in ((single, BLUE, "timed alone", 11), (list(loop.values()), ORANGE, "inside the training loop", -11)):
+            ax.scatter(values, y, s=70, color=color, edgecolor=SURFACE, linewidth=1.5, label=label, zorder=3)
+            for v, yy in zip(values, y):
+                ax.annotate(times(v), (v, yy), (0, dy), textcoords="offset points", va="center", ha="center", fontsize=9.5)
+        ax.set_xscale("log")
+        ax.set_xlim(1, 6000)
+        ax.set_xticks((1, 10, 100, 1000), ("1×", "10×", "100×", "1,000×"))
+        ax.minorticks_off()
+        ax.set_yticks(y, list(STAGE), color=INK)
+        ax.set_ylim(-0.6, len(STAGE) - 0.4)
+        ax.grid(axis="y", visible=False)
+        ax.spines["left"].set_visible(False)
+        ax.set_xlabel("speed compared with PyTorch (log scale)")
+        ax.legend(loc="lower left", bbox_to_anchor=(0, 1.0), ncols=2, fontsize=9, borderaxespad=0.2)
+        ax.set_title(f"Kernel speedups at {a.robots:,} robots", loc="left", fontsize=12, fontweight="bold", pad=30)
+        save(fig, "kernel_speedup.png")
+        table(f"Speedups alone and in the training loop, {a.robots:,} robots", ["Kernel", "Timed alone", "In the training loop", "Share of the PyTorch loop"],
+              [[k, times(alone[k]["speedup"]["cuda"]), times(loop[k]), f"{100 * old['stages_ms'][v] / old['ms_per_iteration']:.1f}%"]
+               for k, v in STAGE.items()])
 
     sizes = sorted({r["robots"] for r in bench})
     ms = lambda v: f"{v:.0f}" if v >= 100 else f"{v:.2f}" if v >= 1 else f"{v:.3f}"
@@ -210,6 +229,8 @@ def kernels(path):
     table("Kernels against PyTorch, milliseconds per call (median)", ["Kernel", "Robots", "PyTorch", "Own kernel", "Speedup"],
           [[r["kernel"], f"{r['robots']:,}", ms(r["ms"]["pytorch"]), ms(r["ms"]["cuda"]), times(r["speedup"]["cuda"])]
            for r in sorted(three, key=lambda r: (r["kernel"], r["robots"]))])
+    if not a.policy:
+        return
     policy = {r["robots"]: r["ms"] for r in bench if r["kernel"] == "policy"}
     table("Policy network, milliseconds per call (median)", ["Version"] + [f"{n:,} robots" for n in sizes],
           [[LABELS[k]] + [ms(policy[n][k]) for n in sizes] for k in policy[sizes[0]]])
@@ -292,7 +313,47 @@ def profile(path):
         print(f"\nMeasured loop speedup {total / now:.2f}×. Stages no kernel touches: {rest[0]:,.0f} ms before, {rest[1]:,.0f} ms after.")
 
 
-for data, draw in ((a.eval, evaluation), (a.bench, kernels), (a.profile, profile), (a.learner, learner)):
+def sweep(path):
+    rows = [r for r in read_jsonl(path) if r["ops"] == "cuda"]
+    base = latest(a.profile, "cuda")
+    line = lambda r, name: [name, f"{r['ms_per_iteration']:,.1f}", f"{r['steps_per_s']:,}",
+                            f"{r['steps_per_s'] / base['steps_per_s']:.2f}×", f"{100 * r['goal_rate']:.0f}%"]
+    sizes = sorted([base] + [r for r in rows if not r["rigid"]], key=lambda r: r["robots"])
+    table("Robots per batch", ["Robots", "ms per iteration", "Steps per second", "Compared with 4,096", "Goals in the profile"],
+          [line(r, f"{r['robots']:,}") for r in sizes])
+    names = {"iterations": "solver iterations", "ls_iterations": "line search iterations", "constraint_solver": "solver",
+             "enable_multi_contact": "several contacts per pair", "max_collision_pairs": "collision pairs"}
+    label = lambda rigid: ", ".join(f"{names.get(k, k)}: {'off' if v is False else v}" for k, v in rigid.items())
+    table(f"Physics settings, {base['robots']:,} robots", ["Change", "ms per iteration", "Steps per second", "Compared with the default", "Goals in the profile"],
+          [line(base, "default")] + [line(r, label(r["rigid"])) for r in rows if r["rigid"]])
+
+
+def opponents(path):
+    res = json.loads(path.read_text())["results"]
+    rows = []
+    for name, r in res.items():
+        at = {}
+        for c in r["cells"]:
+            at.setdefault(c["distance"], []).append(c["goal"])
+        rows.append([name, f"{100 * r['goal']:.0f}%"] + [f"{100 * np.mean(v):.0f}%" for _, v in sorted(at.items())])
+    first = next(iter(res.values()))
+    table(f"Goals against opponents, {first['attempts']} kicks each", ["Opponent", "All"] + [f"{d:g} m" for d in sorted({c["distance"] for c in first["cells"]})], rows)
+    for name, r in res.items():
+        if r.get("opponents", {}).get("wall"):
+            o = r["opponents"]
+            print(f"\n{name}: {100 * o['goal_wall_in_line']['rate']:.0f}% of {o['goal_wall_in_line']['attempts']} kicks scored with the wall between ball and aim point, "
+                  f"{100 * o['goal_wall_not_in_line']['rate']:.0f}% of {o['goal_wall_not_in_line']['attempts']} otherwise")
+
+
+def bend(path):
+    recs = json.loads(path.read_text())["recordings"]
+    both = lambda rows, k: " and ".join(str(r[k]) for r in rows)
+    table("Sideways bend, median of the goals in two recordings", ["Distance", "Goals", "Sidespin, rad/s", "Bend, cm"],
+          [[rows[0]["distance"], both(rows, "goals"), both(rows, "sidespin"), both(rows, "bend_cm")] for rows in zip(*recs)])
+
+
+for data, draw in ((a.eval, evaluation), (a.bench, kernels), (a.profile, profile), (a.learner, learner), (a.sweep, sweep), (a.opponents, opponents),
+                   (a.bend, bend)):
     draw(data) if data.exists() else print(f"\nskipped, no data yet: {data}")
 missing = [r for r in a.runs if not (ROOT / "logs" / r / "progress.jsonl").exists()]
 if a.runs:

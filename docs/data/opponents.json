@@ -1,0 +1,879 @@
+{
+ "note": "Kicks of a checkpoint of run 8 (natural) taken during training, with the old boot friction. The policy never saw or trained against the opponents. 50 kicks per position. Keeper values are reaction delay in s and top speed in m/s. Written by scripts/evaluate.py with --distances 3 4.5 6 --angles -30 0 30 --per-cell 50.",
+ "results": {
+  "none": {
+   "randomize": false,
+   "attempts": 450,
+   "goal": 0.9222221970558167,
+   "fall": 0.0,
+   "clean_goal": 0.9222221970558167,
+   "cells": [
+    {
+     "distance": 3.0,
+     "angle": -30.0,
+     "attempts": 50,
+     "goal": 1.0,
+     "fall": 0.0,
+     "ball_speed": 10.25390911102295,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 1.0,
+     "target_error": 0.20084188878536224
+    },
+    {
+     "distance": 3.0,
+     "angle": 0.0,
+     "attempts": 50,
+     "goal": 1.0,
+     "fall": 0.0,
+     "ball_speed": 10.346247673034668,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 1.0,
+     "target_error": 0.17893236875534058
+    },
+    {
+     "distance": 3.0,
+     "angle": 30.0,
+     "attempts": 50,
+     "goal": 0.9800000190734863,
+     "fall": 0.0,
+     "ball_speed": 10.178544998168945,
+     "touch": 1.0,
+     "body_touch": 0.019999999552965164,
+     "clean_goal": 0.9800000190734863,
+     "target_error": 0.17389895021915436
+    },
+    {
+     "distance": 4.5,
+     "angle": -30.0,
+     "attempts": 50,
+     "goal": 0.9800000190734863,
+     "fall": 0.0,
+     "ball_speed": 10.41805648803711,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.9800000190734863,
+     "target_error": 0.22326190769672394
+    },
+    {
+     "distance": 4.5,
+     "angle": 0.0,
+     "attempts": 50,
+     "goal": 0.9599999785423279,
+     "fall": 0.0,
+     "ball_speed": 10.363519668579102,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.9599999785423279,
+     "target_error": 0.20062047243118286
+    },
+    {
+     "distance": 4.5,
+     "angle": 30.0,
+     "attempts": 50,
+     "goal": 0.7400000095367432,
+     "fall": 0.0,
+     "ball_speed": 10.676841735839844,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.7400000095367432,
+     "target_error": 0.21872715651988983
+    },
+    {
+     "distance": 6.0,
+     "angle": -30.0,
+     "attempts": 50,
+     "goal": 0.9200000166893005,
+     "fall": 0.0,
+     "ball_speed": 10.481117248535156,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.9200000166893005,
+     "target_error": 0.26293042302131653
+    },
+    {
+     "distance": 6.0,
+     "angle": 0.0,
+     "attempts": 50,
+     "goal": 0.9399999976158142,
+     "fall": 0.0,
+     "ball_speed": 10.599678993225098,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.9399999976158142,
+     "target_error": 0.20117494463920593
+    },
+    {
+     "distance": 6.0,
+     "angle": 30.0,
+     "attempts": 50,
+     "goal": 0.7799999713897705,
+     "fall": 0.0,
+     "ball_speed": 10.670085906982422,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.7799999713897705,
+     "target_error": 0.32188716530799866
+    }
+   ]
+  },
+  "easy keeper": {
+   "randomize": false,
+   "attempts": 450,
+   "goal": 0.8711110949516296,
+   "fall": 0.002222222276031971,
+   "clean_goal": 0.8711110949516296,
+   "cells": [
+    {
+     "distance": 3.0,
+     "angle": -30.0,
+     "attempts": 50,
+     "goal": 1.0,
+     "fall": 0.0,
+     "ball_speed": 10.253910064697266,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 1.0,
+     "target_error": 0.20084181427955627
+    },
+    {
+     "distance": 3.0,
+     "angle": 0.0,
+     "attempts": 50,
+     "goal": 1.0,
+     "fall": 0.0,
+     "ball_speed": 10.346247673034668,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 1.0,
+     "target_error": 0.1789322793483734
+    },
+    {
+     "distance": 3.0,
+     "angle": 30.0,
+     "attempts": 50,
+     "goal": 0.9800000190734863,
+     "fall": 0.0,
+     "ball_speed": 10.178544998168945,
+     "touch": 1.0,
+     "body_touch": 0.019999999552965164,
+     "clean_goal": 0.9800000190734863,
+     "target_error": 0.17332705855369568
+    },
+    {
+     "distance": 4.5,
+     "angle": -30.0,
+     "attempts": 50,
+     "goal": 0.9599999785423279,
+     "fall": 0.019999999552965164,
+     "ball_speed": 10.41805648803711,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.9599999785423279,
+     "target_error": 0.21505503356456757
+    },
+    {
+     "distance": 4.5,
+     "angle": 0.0,
+     "attempts": 50,
+     "goal": 0.9599999785423279,
+     "fall": 0.0,
+     "ball_speed": 10.363519668579102,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.9599999785423279,
+     "target_error": 0.19747960567474365
+    },
+    {
+     "distance": 4.5,
+     "angle": 30.0,
+     "attempts": 50,
+     "goal": 0.7799999713897705,
+     "fall": 0.0,
+     "ball_speed": 10.676843643188477,
+     "touch": 1.0,
+     "body_touch": 0.019999999552965164,
+     "clean_goal": 0.7799999713897705,
+     "target_error": 0.2729058265686035
+    },
+    {
+     "distance": 6.0,
+     "angle": -30.0,
+     "attempts": 50,
+     "goal": 0.7400000095367432,
+     "fall": 0.0,
+     "ball_speed": 10.481117248535156,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.7400000095367432,
+     "target_error": 0.21704016625881195
+    },
+    {
+     "distance": 6.0,
+     "angle": 0.0,
+     "attempts": 50,
+     "goal": 0.8399999737739563,
+     "fall": 0.0,
+     "ball_speed": 10.599678993225098,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.8399999737739563,
+     "target_error": 0.21479976177215576
+    },
+    {
+     "distance": 6.0,
+     "angle": 30.0,
+     "attempts": 50,
+     "goal": 0.5799999833106995,
+     "fall": 0.0,
+     "ball_speed": 10.670086860656738,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.5799999833106995,
+     "target_error": 0.2796163558959961
+    }
+   ],
+   "opponents": {
+    "wall": 0,
+    "keeper": [
+     0.3,
+     1.2
+    ],
+    "hit_wall": {
+     "attempts": 0,
+     "rate": 0.0
+    },
+    "goal_wall_in_line": {
+     "attempts": 0,
+     "rate": 0.0
+    },
+    "goal_wall_not_in_line": {
+     "attempts": 0,
+     "rate": 0.0
+    },
+    "keeper_touched": {
+     "attempts": 450,
+     "rate": 0.13111111111111112
+    },
+    "saved": {
+     "attempts": 450,
+     "rate": 0.06444444444444444
+    },
+    "goal_high": {
+     "attempts": 228,
+     "rate": 0.9122807017543859
+    },
+    "goal_low": {
+     "attempts": 222,
+     "rate": 0.8288288288288288
+    }
+   }
+  },
+  "medium keeper": {
+   "randomize": false,
+   "attempts": 450,
+   "goal": 0.644444465637207,
+   "fall": 0.0,
+   "clean_goal": 0.644444465637207,
+   "cells": [
+    {
+     "distance": 3.0,
+     "angle": -30.0,
+     "attempts": 50,
+     "goal": 1.0,
+     "fall": 0.0,
+     "ball_speed": 10.253910064697266,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 1.0,
+     "target_error": 0.20084181427955627
+    },
+    {
+     "distance": 3.0,
+     "angle": 0.0,
+     "attempts": 50,
+     "goal": 1.0,
+     "fall": 0.0,
+     "ball_speed": 10.346247673034668,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 1.0,
+     "target_error": 0.1789322793483734
+    },
+    {
+     "distance": 3.0,
+     "angle": 30.0,
+     "attempts": 50,
+     "goal": 0.9800000190734863,
+     "fall": 0.0,
+     "ball_speed": 10.178544998168945,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.9800000190734863,
+     "target_error": 0.173094242811203
+    },
+    {
+     "distance": 4.5,
+     "angle": -30.0,
+     "attempts": 50,
+     "goal": 0.7799999713897705,
+     "fall": 0.0,
+     "ball_speed": 10.41805648803711,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.7799999713897705,
+     "target_error": 0.19290868937969208
+    },
+    {
+     "distance": 4.5,
+     "angle": 0.0,
+     "attempts": 50,
+     "goal": 0.8199999928474426,
+     "fall": 0.0,
+     "ball_speed": 10.363519668579102,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.8199999928474426,
+     "target_error": 0.21656587719917297
+    },
+    {
+     "distance": 4.5,
+     "angle": 30.0,
+     "attempts": 50,
+     "goal": 0.6800000071525574,
+     "fall": 0.0,
+     "ball_speed": 10.676843643188477,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.6800000071525574,
+     "target_error": 0.23573410511016846
+    },
+    {
+     "distance": 6.0,
+     "angle": -30.0,
+     "attempts": 50,
+     "goal": 0.18000000715255737,
+     "fall": 0.0,
+     "ball_speed": 10.481117248535156,
+     "touch": 1.0,
+     "body_touch": 0.019999999552965164,
+     "clean_goal": 0.18000000715255737,
+     "target_error": 0.3157016634941101
+    },
+    {
+     "distance": 6.0,
+     "angle": 0.0,
+     "attempts": 50,
+     "goal": 0.2199999988079071,
+     "fall": 0.0,
+     "ball_speed": 10.599678993225098,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.2199999988079071,
+     "target_error": 0.473347544670105
+    },
+    {
+     "distance": 6.0,
+     "angle": 30.0,
+     "attempts": 50,
+     "goal": 0.14000000059604645,
+     "fall": 0.0,
+     "ball_speed": 10.670086860656738,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.14000000059604645,
+     "target_error": 0.8357511758804321
+    }
+   ],
+   "opponents": {
+    "wall": 0,
+    "keeper": [
+     0.22,
+     2.0
+    ],
+    "hit_wall": {
+     "attempts": 0,
+     "rate": 0.0
+    },
+    "goal_wall_in_line": {
+     "attempts": 0,
+     "rate": 0.0
+    },
+    "goal_wall_not_in_line": {
+     "attempts": 0,
+     "rate": 0.0
+    },
+    "keeper_touched": {
+     "attempts": 450,
+     "rate": 0.38666666666666666
+    },
+    "saved": {
+     "attempts": 450,
+     "rate": 0.3088888888888889
+    },
+    "goal_high": {
+     "attempts": 228,
+     "rate": 0.7192982456140351
+    },
+    "goal_low": {
+     "attempts": 222,
+     "rate": 0.5675675675675675
+    }
+   }
+  },
+  "hard keeper": {
+   "randomize": false,
+   "attempts": 450,
+   "goal": 0.4955555498600006,
+   "fall": 0.0,
+   "clean_goal": 0.4955555498600006,
+   "cells": [
+    {
+     "distance": 3.0,
+     "angle": -30.0,
+     "attempts": 50,
+     "goal": 0.9800000190734863,
+     "fall": 0.0,
+     "ball_speed": 10.253910064697266,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.9800000190734863,
+     "target_error": 0.191008061170578
+    },
+    {
+     "distance": 3.0,
+     "angle": 0.0,
+     "attempts": 50,
+     "goal": 1.0,
+     "fall": 0.0,
+     "ball_speed": 10.346247673034668,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 1.0,
+     "target_error": 0.18427230417728424
+    },
+    {
+     "distance": 3.0,
+     "angle": 30.0,
+     "attempts": 50,
+     "goal": 0.9599999785423279,
+     "fall": 0.0,
+     "ball_speed": 10.178544998168945,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.9599999785423279,
+     "target_error": 0.17449061572551727
+    },
+    {
+     "distance": 4.5,
+     "angle": -30.0,
+     "attempts": 50,
+     "goal": 0.5,
+     "fall": 0.0,
+     "ball_speed": 10.41805648803711,
+     "touch": 1.0,
+     "body_touch": 0.019999999552965164,
+     "clean_goal": 0.5,
+     "target_error": 0.1755855530500412
+    },
+    {
+     "distance": 4.5,
+     "angle": 0.0,
+     "attempts": 50,
+     "goal": 0.5,
+     "fall": 0.0,
+     "ball_speed": 10.363519668579102,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.5,
+     "target_error": 0.19075877964496613
+    },
+    {
+     "distance": 4.5,
+     "angle": 30.0,
+     "attempts": 50,
+     "goal": 0.5,
+     "fall": 0.0,
+     "ball_speed": 10.676843643188477,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.5,
+     "target_error": 0.3055042028427124
+    },
+    {
+     "distance": 6.0,
+     "angle": -30.0,
+     "attempts": 50,
+     "goal": 0.0,
+     "fall": 0.0,
+     "ball_speed": 10.481117248535156,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.0,
+     "target_error": null
+    },
+    {
+     "distance": 6.0,
+     "angle": 0.0,
+     "attempts": 50,
+     "goal": 0.019999999552965164,
+     "fall": 0.0,
+     "ball_speed": 10.599678993225098,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.019999999552965164,
+     "target_error": 1.1696970462799072
+    },
+    {
+     "distance": 6.0,
+     "angle": 30.0,
+     "attempts": 50,
+     "goal": 0.0,
+     "fall": 0.0,
+     "ball_speed": 10.670086860656738,
+     "touch": 1.0,
+     "body_touch": 0.0,
+     "clean_goal": 0.0,
+     "target_error": null
+    }
+   ],
+   "opponents": {
+    "wall": 0,
+    "keeper": [
+     0.15,
+     3.0
+    ],
+    "hit_wall": {
+     "attempts": 0,
+     "rate": 0.0
+    },
+    "goal_wall_in_line": {
+     "attempts": 0,
+     "rate": 0.0
+    },
+    "goal_wall_not_in_line": {
+     "attempts": 0,
+     "rate": 0.0
+    },
+    "keeper_touched": {
+     "attempts": 450,
+     "rate": 0.5888888888888889
+    },
+    "saved": {
+     "attempts": 450,
+     "rate": 0.4955555555555556
+    },
+    "goal_high": {
+     "attempts": 228,
+     "rate": 0.6052631578947368
+    },
+    "goal_low": {
+     "attempts": 222,
+     "rate": 0.38288288288288286
+    }
+   }
+  },
+  "wall of 2": {
+   "randomize": false,
+   "attempts": 450,
+   "goal": 0.324444442987442,
+   "fall": 0.002222222276031971,
+   "clean_goal": 0.324444442987442,
+   "cells": [
+    {
+     "distance": 3.0,
+     "angle": -30.0,
+     "attempts": 50,
+     "goal": 0.5400000214576721,
+     "fall": 0.0,
+     "ball_speed": 10.469878196716309,
+     "touch": 1.0,
+     "body_touch": 0.10000000149011612,
+     "clean_goal": 0.5400000214576721,
+     "target_error": 0.22888381779193878
+    },
+    {
+     "distance": 3.0,
+     "angle": 0.0,
+     "attempts": 50,
+     "goal": 0.4000000059604645,
+     "fall": 0.0,
+     "ball_speed": 10.425951957702637,
+     "touch": 1.0,
+     "body_touch": 0.20000000298023224,
+     "clean_goal": 0.4000000059604645,
+     "target_error": 0.13700281083583832
+    },
+    {
+     "distance": 3.0,
+     "angle": 30.0,
+     "attempts": 50,
+     "goal": 0.4399999976158142,
+     "fall": 0.0,
+     "ball_speed": 10.34133529663086,
+     "touch": 1.0,
+     "body_touch": 0.2800000011920929,
+     "clean_goal": 0.4399999976158142,
+     "target_error": 0.28477761149406433
+    },
+    {
+     "distance": 4.5,
+     "angle": -30.0,
+     "attempts": 50,
+     "goal": 0.03999999910593033,
+     "fall": 0.0,
+     "ball_speed": 10.315057754516602,
+     "touch": 1.0,
+     "body_touch": 0.2199999988079071,
+     "clean_goal": 0.03999999910593033,
+     "target_error": 0.09471554309129715
+    },
+    {
+     "distance": 4.5,
+     "angle": 0.0,
+     "attempts": 50,
+     "goal": 0.4399999976158142,
+     "fall": 0.0,
+     "ball_speed": 10.41755485534668,
+     "touch": 1.0,
+     "body_touch": 0.3400000035762787,
+     "clean_goal": 0.4399999976158142,
+     "target_error": 0.2205611765384674
+    },
+    {
+     "distance": 4.5,
+     "angle": 30.0,
+     "attempts": 50,
+     "goal": 0.4399999976158142,
+     "fall": 0.0,
+     "ball_speed": 10.430092811584473,
+     "touch": 1.0,
+     "body_touch": 0.3799999952316284,
+     "clean_goal": 0.4399999976158142,
+     "target_error": 0.19641537964344025
+    },
+    {
+     "distance": 6.0,
+     "angle": -30.0,
+     "attempts": 50,
+     "goal": 0.019999999552965164,
+     "fall": 0.0,
+     "ball_speed": 10.633338928222656,
+     "touch": 1.0,
+     "body_touch": 0.3199999928474426,
+     "clean_goal": 0.019999999552965164,
+     "target_error": 0.2745008170604706
+    },
+    {
+     "distance": 6.0,
+     "angle": 0.0,
+     "attempts": 50,
+     "goal": 0.2800000011920929,
+     "fall": 0.0,
+     "ball_speed": 10.556487083435059,
+     "touch": 1.0,
+     "body_touch": 0.2800000011920929,
+     "clean_goal": 0.2800000011920929,
+     "target_error": 0.16161887347698212
+    },
+    {
+     "distance": 6.0,
+     "angle": 30.0,
+     "attempts": 50,
+     "goal": 0.3199999928474426,
+     "fall": 0.019999999552965164,
+     "ball_speed": 10.486849784851074,
+     "touch": 1.0,
+     "body_touch": 0.25999999046325684,
+     "clean_goal": 0.3199999928474426,
+     "target_error": 0.26022791862487793
+    }
+   ],
+   "opponents": {
+    "wall": 2,
+    "keeper": null,
+    "hit_wall": {
+     "attempts": 450,
+     "rate": 0.6688888888888889
+    },
+    "goal_wall_in_line": {
+     "attempts": 263,
+     "rate": 0.049429657794676805
+    },
+    "goal_wall_not_in_line": {
+     "attempts": 187,
+     "rate": 0.7112299465240641
+    },
+    "keeper_touched": {
+     "attempts": 450,
+     "rate": 0.0
+    },
+    "saved": {
+     "attempts": 450,
+     "rate": 0.0
+    },
+    "goal_high": {
+     "attempts": 223,
+     "rate": 0.39461883408071746
+    },
+    "goal_low": {
+     "attempts": 227,
+     "rate": 0.2555066079295154
+    }
+   }
+  },
+  "wall of 2 and medium keeper": {
+   "randomize": false,
+   "attempts": 450,
+   "goal": 0.2688888907432556,
+   "fall": 0.002222222276031971,
+   "clean_goal": 0.2688888907432556,
+   "cells": [
+    {
+     "distance": 3.0,
+     "angle": -30.0,
+     "attempts": 50,
+     "goal": 0.5400000214576721,
+     "fall": 0.0,
+     "ball_speed": 10.469878196716309,
+     "touch": 1.0,
+     "body_touch": 0.10000000149011612,
+     "clean_goal": 0.5400000214576721,
+     "target_error": 0.22888381779193878
+    },
+    {
+     "distance": 3.0,
+     "angle": 0.0,
+     "attempts": 50,
+     "goal": 0.41999998688697815,
+     "fall": 0.0,
+     "ball_speed": 10.425951957702637,
+     "touch": 1.0,
+     "body_touch": 0.20000000298023224,
+     "clean_goal": 0.41999998688697815,
+     "target_error": 0.14251837134361267
+    },
+    {
+     "distance": 3.0,
+     "angle": 30.0,
+     "attempts": 50,
+     "goal": 0.4399999976158142,
+     "fall": 0.0,
+     "ball_speed": 10.34133529663086,
+     "touch": 1.0,
+     "body_touch": 0.2800000011920929,
+     "clean_goal": 0.4399999976158142,
+     "target_error": 0.28483882546424866
+    },
+    {
+     "distance": 4.5,
+     "angle": -30.0,
+     "attempts": 50,
+     "goal": 0.03999999910593033,
+     "fall": 0.0,
+     "ball_speed": 10.315057754516602,
+     "touch": 1.0,
+     "body_touch": 0.2199999988079071,
+     "clean_goal": 0.03999999910593033,
+     "target_error": 0.09471554309129715
+    },
+    {
+     "distance": 4.5,
+     "angle": 0.0,
+     "attempts": 50,
+     "goal": 0.4399999976158142,
+     "fall": 0.0,
+     "ball_speed": 10.41755485534668,
+     "touch": 1.0,
+     "body_touch": 0.3400000035762787,
+     "clean_goal": 0.4399999976158142,
+     "target_error": 0.22277194261550903
+    },
+    {
+     "distance": 4.5,
+     "angle": 30.0,
+     "attempts": 50,
+     "goal": 0.3799999952316284,
+     "fall": 0.0,
+     "ball_speed": 10.430092811584473,
+     "touch": 1.0,
+     "body_touch": 0.3799999952316284,
+     "clean_goal": 0.3799999952316284,
+     "target_error": 0.20850786566734314
+    },
+    {
+     "distance": 6.0,
+     "angle": -30.0,
+     "attempts": 50,
+     "goal": 0.0,
+     "fall": 0.0,
+     "ball_speed": 10.633338928222656,
+     "touch": 1.0,
+     "body_touch": 0.3199999928474426,
+     "clean_goal": 0.0,
+     "target_error": null
+    },
+    {
+     "distance": 6.0,
+     "angle": 0.0,
+     "attempts": 50,
+     "goal": 0.05999999865889549,
+     "fall": 0.0,
+     "ball_speed": 10.556487083435059,
+     "touch": 1.0,
+     "body_touch": 0.2800000011920929,
+     "clean_goal": 0.05999999865889549,
+     "target_error": 0.4157075583934784
+    },
+    {
+     "distance": 6.0,
+     "angle": 30.0,
+     "attempts": 50,
+     "goal": 0.10000000149011612,
+     "fall": 0.019999999552965164,
+     "ball_speed": 10.486849784851074,
+     "touch": 1.0,
+     "body_touch": 0.25999999046325684,
+     "clean_goal": 0.10000000149011612,
+     "target_error": 0.4208935797214508
+    }
+   ],
+   "opponents": {
+    "wall": 2,
+    "keeper": [
+     0.22,
+     2.0
+    ],
+    "hit_wall": {
+     "attempts": 450,
+     "rate": 0.6666666666666666
+    },
+    "goal_wall_in_line": {
+     "attempts": 263,
+     "rate": 0.022813688212927757
+    },
+    "goal_wall_not_in_line": {
+     "attempts": 187,
+     "rate": 0.6149732620320856
+    },
+    "keeper_touched": {
+     "attempts": 450,
+     "rate": 0.09333333333333334
+    },
+    "saved": {
+     "attempts": 450,
+     "rate": 0.07333333333333333
+    },
+    "goal_high": {
+     "attempts": 223,
+     "rate": 0.35874439461883406
+    },
+    "goal_low": {
+     "attempts": 227,
+     "rate": 0.18061674008810572
+    }
+   }
+  }
+ }
+}

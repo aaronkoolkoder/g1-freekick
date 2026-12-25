@@ -104,5 +104,31 @@ What was learned:
 | | |
 |---|---|
 | Setup | Continued from run 7 with rewards for feet back together, relaxed arms and smooth joints, exploration noise reset to 0.4. 8,192 robots and the CUDA Graph learner in FP32 |
-| Length | TODO_FINAL |
-| Result | TODO_FINAL |
+| Length | 50.6 min, 1,470,446 attempts, 196.8 M steps, stopped by hand |
+| Result | Top targets reached their full height (1.45 m) after about 12 min. About 84% goals during training, and about 55% of the top-corner kicks scored near the aimed height |
+
+What was learned:
+
+- **The robot stands up properly after the kick.** The distance between the feet at the end of an episode fell from about 0.5 m to 0.24 m.
+- **Exploration noise got in the way.** Its standard deviation grew from 0.40 to 1.18 during the run, because PPO's entropy bonus pays for randomness. The goal
+  rate stayed flat for the last 35 minutes.
+
+## Run 9: `smooth`
+
+| | |
+|---|---|
+| Setup | Continued from run 8 with the entropy bonus cut from 0.004 to 0.0003, noise reset to 0.35, and twice the penalty for foot sliding and joint acceleration |
+| Length | 43.5 min, 892,109 attempts, 119.0 M steps, stopped by hand to correct the boot friction |
+| Result | About 95% goals during training, and about 87% of the top-corner kicks scored near the aimed height |
+
+What was learned:
+
+- **Less noise, more goals.** The noise shrank to 0.26. Goal rates during training include that noise, so part of the gain over run 8 is steadier kicks and not
+  a better policy.
+- **The boot had too much grip.** Friction between boot and ball had been 1.0 and not 0.6 in every run so far (see "Boot friction" in
+  [DECISIONS.md](DECISIONS.md)). The results of runs 1 to 9 belong to that easier ball contact.
+
+## Under way
+
+- **Run 10, `grip`:** continues run 9 with the corrected friction.
+- **Run 11, `human`:** adds a reward for moving like a recorded human kick.
