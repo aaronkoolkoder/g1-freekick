@@ -1,0 +1,12 @@
+{
+ "robots": 4096,
+ "steps": 24,
+ "epochs": 5,
+ "minibatches": 4,
+ "ms_per_update": {
+  "rsl_rl": 238.2,
+  "graph fp32": 188.9,
+  "graph fp16": 88.6
+ },
+ "note": "fp16 was timed before its loss scaling was reworked (one shared scale, then one adaptive scale per network). Its updates were valid on this synthetic data. The final version has not been re-timed."
+}
