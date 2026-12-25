@@ -167,5 +167,5 @@ What was learned:
 
 - **The hesitation is gone.** Over 12 top-corner kicks the foot now speeds up all the way to the ball (0.6 to 5.7 m/s). Before, it went from 2.6 down to 0.9 and up to 5.4 m/s.
 - **The leg follows through.** It reaches 52 cm past the ball, before 27 cm, and is set down 37 cm past it, before 12 cm.
-- **It cost about half a percent of goals:** 98.7% against 99.2%. The weakest spot is 8 m from the far left at 85%, before 89%.
+- **It cost about half a percent of goals:** 98.7% against 99.2%. The weakest spot is 8 m from the far right (60°) at 85%, before 89%.
 - **A wall still stops it.** With two players in the way 35% go in, and 5% when the wall stands in the line of the shot. No run was trained against a wall.
