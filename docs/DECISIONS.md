@@ -52,3 +52,9 @@ One line each: decision, then reason.
 
 ## Ground under feet and ball
 - The collision bits of the robot and ball models are applied across the whole scene - by default Genesis applies them only inside each loaded model, so until run 10 the feet also stood on the ball's springy ground and the ball also hit the hard one. `tests/test_env.py` checks the real contacts now. On the fixed physics the run 9 policy fell from 92% to 74% goals (192 kicks without randomisation), so it was trained again.
+
+## Learning from a human kick
+- One recorded kick serves as a reference for the movement, not for the shot - rewards alone gave good goals but movement that looked made up. The kicking leg is released shortly before contact, because the recorded boot is turned out by 27 degrees only and would push the ball straight.
+- The recording is not in this repository, only the script that converts it - it belongs to RoboNaldo (OpenDriveLab, MIT licence), and its source video is not named there.
+- Curl is rewarded up to the spin where more would not bend the ball further at that speed, and no longer up to a fixed 30 rad/s - the lift of a spinning ball levels off.
+- The soft speed limit went from 9.5 to 11.5 m/s and long shots are drawn more often - the curl needs distance to show.

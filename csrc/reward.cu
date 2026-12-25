@@ -44,7 +44,7 @@ __global__ void reward(RewardInputs s, int n, float dt, float* __restrict__ tota
     const bool shot = s.shot[i], scored = s.scored[i];
 
     const float v = s.shot_speed[i], struck = shot ? s.ready[i] * fminf(fmaxf(v / 3.0f, 0.0f), 1.0f) : 0.0f;
-    const float pace = fminf(fmaxf(v / 5.0f, 0.0f), 1.0f) * expf(-sq(fmaxf(v - 9.5f, 0.0f) / 1.5f));
+    const float pace = fminf(fmaxf(v / 5.0f, 0.0f), 1.0f) * expf(-sq(fmaxf(v - 11.5f, 0.0f) / 1.5f));
     const auto close = [](float e) { return 0.4f * expf(-sq(e)) + 0.6f * expf(-sq(e / 0.25f)); };
 
     const float t[kRewards] = {
@@ -67,7 +67,7 @@ __global__ void reward(RewardInputs s, int n, float dt, float* __restrict__ tota
         shot ? s.ready[i] * pace : 0.0f,
         shot ? s.ready[i] * 0.5f * (close(s.aim_dy[i]) + close(s.aim_dz[i])) : 0.0f,
         struck * fminf(fmaxf(s.inside[i] / 0.7f, 0.0f), 1.0f),
-        struck * fminf(fmaxf(s.sidespin[i] / 30.0f, 0.0f), 1.0f),
+        struck * fminf(fmaxf(0.11f * s.sidespin[i] / (0.35f * fmaxf(v, 3.0f)), 0.0f), 1.0f),
         struck * s.backswing[i],
         scored ? 1.0f : 0.0f,
         scored ? close(s.cross_err[i]) : 0.0f,

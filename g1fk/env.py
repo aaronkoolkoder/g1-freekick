@@ -1,12 +1,13 @@
 """Batched free-kick environment with the interface rsl_rl expects."""
 import math
 
+import numpy as np
 import torch
 from tensordict import TensorDict
 
 import genesis as gs
 
-from . import core
+from . import core, style
 
 try:
     from . import kernels as fast_ops
@@ -16,11 +17,14 @@ from .scene import BALL_MASS, BALL_RADIUS, CONTROL_DT, GOAL_HEIGHT, GOAL_WIDTH, 
 
 DEFAULTS = dict(
     episode_s=4.0,
+    style=None,  # reference kick (scripts/make_reference.py) to move like, replaces the pose and arms rewards
     settle_s=2.0,  # keep balancing this long after the kick before the episode may end
     action_scale=0.25,
     dist_min=2.0,
     dist_max=8.0,
     angle_max=60.0,  # degrees
+    far_bias=1.0,  # below 1: more long shots, where the ball has time to curl
+    inswing_share=0.5,  # share aimed at the right post, where a right foot's inside curl brings the ball in
     level=0.0,  # curriculum level: 0 = close and centred, 1 = the full range
     level_step=0.02,
     promote_at=0.65,
@@ -70,6 +74,13 @@ class FreeKickEnv:
         mid, half = (lo + hi) / 2, (hi - lo) / 2
         self.q_lo, self.q_hi = mid - 0.95 * half, mid + 0.95 * half
         self.motor_q_idx = [r.get_joint(n).qs_idx_local[0] for n in JOINT_NAMES]
+        if self.cfg["style"]:
+            self.cfg["reward_weights"] = {**self.cfg["reward_weights"], "pose": 0.0, "arms": 0.0}
+            self.style = style.Reference(np.load(self.cfg["style"]), self.device)
+            self.style_weights = torch.tensor(list(style.TRACKING.values()), device=self.device)
+            self.after_kick = [list(core.REWARDS).index(k) for k in ("stance", "recover")]
+            self.shot_yaw = torch.zeros(num_envs, device=self.device)
+            self.style_sums = torch.zeros(num_envs, len(style.TRACKING), device=self.device)
         self.weights = torch.tensor([self.cfg["reward_weights"][k] for k in core.REWARDS], device=self.device)
 
         n, d = num_envs, self.device
@@ -125,9 +136,10 @@ class FreeKickEnv:
             return
         if spot is None:
             near, far, ang = self.spot_range()
-            spot = torch.stack((self._rand(n, near, far), self._rand(n, -ang, ang)), -1)
+            dist = near + (far - near) * torch.rand(n, device=self.device) ** c["far_bias"]
+            spot = torch.stack((dist, self._rand(n, -ang, ang)), -1)
         if target is None:
-            side = torch.where(torch.rand(n, device=self.device) < 0.5, -1.0, 1.0)
+            side = torch.where(torch.rand(n, device=self.device) < c["inswing_share"], -1.0, 1.0)
             z = self._rand(n, *c["target_z"])
             # Highest point a ball at top_speed can reach at this distance, without drag.
             v2, x = c["top_speed"] ** 2, spot[:, 0]
@@ -155,6 +167,8 @@ class FreeKickEnv:
         qpos[:, self.motor_q_idx] = self.k.default_q + c["joint_noise"] * (
             2 * torch.rand(n, self.num_actions, device=self.device) - 1)
         self.robot.set_qpos(qpos, envs_idx=ids, zero_velocity=True)
+        if self.cfg["style"]:
+            self.shot_yaw[ids], self.style_sums[ids] = face, 0.0
         ball_q = torch.zeros(n, 7, device=self.device)
         ball_q[:, :3], ball_q[:, 3] = ball, 1.0
         self.ball.set_qpos(ball_q, envs_idx=ids, zero_velocity=True)
@@ -213,6 +227,16 @@ class FreeKickEnv:
             cross_err=self.cross_err, dq_max=self.k.speed_limit, last_dq=self.last_dq, **ev,
         )
         reward, terms = self.ops.compute_rewards(state, self.weights, self.dt)
+        if self.cfg["style"]:
+            since = state["time"] - self.kick_step * self.dt
+            early = self.kicked & (since < style.FOLLOW)
+            dropped = terms[:, self.after_kick] * early[:, None]
+            terms[:, self.after_kick] -= dropped
+            extra, parts = style.tracking_rewards(
+                dict(state, base_quat=self.base_quat, shot_yaw=self.shot_yaw, kick_time=self.kick_step * self.dt),
+                self.style, self.style_weights, self.dt)
+            reward = reward - dropped.sum(-1) + extra
+            self.style_sums += parts
         self.episode_sums += terms
 
         timeout = self.episode_length_buf >= self.max_episode_length
@@ -325,6 +349,8 @@ class FreeKickEnv:
             step = c["level_step"] * w * share
             self.loft = min(1.0, max(0.0, self.loft + (step if self.top_rate > c["top_promote_at"] else -step if self.top_rate < c["top_demote_at"] else 0.0)))
         log = {f"reward/{k}": v for k, v in zip(core.REWARDS, self.episode_sums[ids].mean(0))}
+        if self.cfg["style"]:
+            log |= {f"reward/{k}": v for k, v in zip(style.TRACKING, self.style_sums[ids].mean(0))}
         ng = goal.sum().clamp_min(1)
         log |= {
             "kick/goal_rate": goal.mean(), "kick/touch_rate": kicked.mean(),

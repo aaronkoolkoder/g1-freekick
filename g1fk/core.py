@@ -44,9 +44,8 @@ NUM_DENSE = 16
 STAND_Z = 0.77
 FIRST_ARM = 13  # joints from here on are the arms
 SPEED_REF = 5.0  # m/s, shot speed that earns the full speed reward
-SPEED_SOFT_MAX = 9.5  # m/s, beyond this extra power loses reward: finesse, not force
+SPEED_SOFT_MAX = 11.5  # m/s, beyond this extra power loses reward: finesse, not force
 INSIDE_FULL = 0.7  # cosine between shot direction and the inner side of the boot that counts as fully side-footed
-CURL_REF = 30.0  # rad/s of sidespin that earns the full curl reward
 AIM_WIDE, AIM_TIGHT = 1.0, 0.25  # m, on the goal plane
 DAWDLE_AFTER = 1.6  # s allowed before the ball has to be kicked
 
@@ -195,7 +194,8 @@ def compute_rewards(s, weights, dt):
         shot * pace,
         shot * 0.5 * (close(s["aim_dy"]) + close(s["aim_dz"])),  # side and height each give a gradient
         shot * struck * (s["inside"] / INSIDE_FULL).clamp(0.0, 1.0),
-        shot * struck * (s["sidespin"] / CURL_REF).clamp(0.0, 1.0),
+        # Full reward at the spin where the sideways lift saturates; more spin would not bend the ball further.
+        shot * struck * (0.11 * s["sidespin"] / (MAGNUS_MAX * v.clamp_min(3.0))).clamp(0.0, 1.0),
         shot * struck * s["backswing"],
         s["scored"].to(f),
         s["scored"].to(f) * close(s["cross_err"]),

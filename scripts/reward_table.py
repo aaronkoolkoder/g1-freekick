@@ -32,7 +32,7 @@ MEANING = {
     "shot_speed": f"ball speed towards the target, full at {num(core.SPEED_REF)} m/s, falling again above {core.SPEED_SOFT_MAX} m/s (technique over power)",
     "shot_aim": "predicted crossing point: average of `close` for the sideways and the height error",
     "inside": f"struck with the inside of the right boot, full at a cosine of {core.INSIDE_FULL}",
-    "curl": f"sidespin that bends the ball to the left, full at {num(core.CURL_REF)} rad/s",
+    "curl": "sidespin that bends the ball to the left, full where more spin would add no more bend at that speed",
     "backswing": "how far the right foot was drawn back behind the ball: nothing at 0.46 m, full at 0.71 m",
     "goal": "scored",
     "accuracy": "scored: `close` for the distance between crossing point and aim point",

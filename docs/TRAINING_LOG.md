@@ -51,7 +51,7 @@ starts turned 34° away from the shot. And the ball was not a real football, see
 |---|---|
 | Setup | From scratch with the realistic ball and the side-on stance, stronger swing and shot-speed rewards |
 | Length | 53.4 min, 978,167 attempts, 100.9 M steps, stopped by hand to add new goals. From minute 25 the GPU was shared with a game, 2-3x slower |
-| Result | Full range reached at 21 min. 320 recorded kicks: 94-95% goals at 2.5-4.5 m, 69% at 7 m, no falls. About 28 rad/s of sidespin, 6-19 cm of bend |
+| Result | Full range reached at 21 min. 320 recorded kicks: 94-95% goals at 2.5-4.5 m, 69% at 7 m, no falls. About 28 rad/s of sidespin; the median bend was 2 to 47 cm depending on distance |
 
 What was learned:
 
@@ -128,7 +128,20 @@ What was learned:
 - **The boot had too much grip.** Friction between boot and ball had been 1.0 and not 0.6 in every run so far (see "Boot friction" in
   [DECISIONS.md](DECISIONS.md)). The results of runs 1 to 9 belong to that easier ball contact.
 
+## Run 10: `grip` and `ground`
+
+| | |
+|---|---|
+| Setup | Continued from run 9 with the corrected boot friction (`grip`), then also with the corrected ground contacts (`ground`, continued as `ground2` after a shutdown). Noise reset to 0.35, otherwise as run 9 |
+| Length | `grip` 11.8 min, 253,667 attempts, 34.6 M steps. `ground` 9.6 min, 267,047 attempts, 36.1 M steps. Both stopped by hand |
+| Result | `ground` was back at 96% goals and 80% of the top-corner kicks during training when it was stopped |
+
+What was learned:
+
+- **Less grip first cost spin.** Sidespin fell to about 12 rad/s when the friction was corrected and was back at about 22 rad/s within ten minutes.
+- **The feet had been standing on the ball's ground too** (see "Ground under feet and ball" in [DECISIONS.md](DECISIONS.md)). On the corrected ground the run 9
+  policy scored 74% of 192 kicks, against 92% before.
+
 ## Under way
 
-- **Run 10, `grip`:** continues run 9 with the corrected friction.
-- **Run 11, `human`:** adds a reward for moving like a recorded human kick.
+- **Run 11, `human`:** learns from scratch with a reward for moving like a recorded human kick, on the corrected contacts.

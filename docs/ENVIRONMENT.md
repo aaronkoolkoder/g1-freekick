@@ -136,10 +136,10 @@ The tables are generated from `core.REWARDS` by `python scripts/reward_table.py`
 
 | Term | Weight | What it measures |
 |---|---:|---|
-| `shot_speed` | 8 | ball speed towards the target, full at 5 m/s, falling again above 9.5 m/s (technique over power) |
+| `shot_speed` | 8 | ball speed towards the target, full at 5 m/s, falling again above 11.5 m/s (technique over power) |
 | `shot_aim` | 10 | predicted crossing point: average of `close` for the sideways and the height error |
 | `inside` | 6 | struck with the inside of the right boot, full at a cosine of 0.7 |
-| `curl` | 5 | sidespin that bends the ball to the left, full at 30 rad/s |
+| `curl` | 5 | sidespin that bends the ball to the left, full where more spin would add no more bend at that speed |
 | `backswing` | 5 | how far the right foot was drawn back behind the ball: nothing at 0.46 m, full at 0.71 m |
 | `goal` | 8 | scored |
 | `accuracy` | 12 | scored: `close` for the distance between crossing point and aim point |

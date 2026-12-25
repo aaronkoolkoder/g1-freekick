@@ -113,6 +113,15 @@ python scripts/train.py --name my_run --num-envs 8192 --kernels --randomize --ob
 python scripts/train.py --name my_run_2 --num-envs 8192 --kernels --randomize --obs-noise 0.02 --resume logs/my_run/latest.pt    # continue
 ```
 
+**Learn from a human kick** (optional). The recording is not part of this repository. This downloads it from
+[RoboNaldo](https://github.com/OpenDriveLab/RoboNaldo) (OpenDriveLab, MIT licence), converts it to this robot's joints and trains with it:
+
+```bash
+mkdir -p assets/motion && curl -L -o assets/motion/right_kick.npz https://raw.githubusercontent.com/OpenDriveLab/RoboNaldo/b689531e0d0dea6574750557a5edf2a4705fdc22/motions/right_kick.npz
+python scripts/make_reference.py assets/motion/right_kick.npz
+python scripts/train.py --name human --num-envs 8192 --kernels --randomize --obs-noise 0.02 --style assets/motion/reference.npz --far-bias 0.7 --inswing 0.65 --entropy 0.002 --set joint_acc=-5e-4 foot_slip=-0.8 --hours 2
+```
+
 **Evaluate** on the 7 x 7 grid, then draw the charts and print the tables:
 
 ```bash
@@ -122,6 +131,12 @@ python scripts/make_charts.py --runs my_run my_run_2
 ```
 
 The trained policy in this repository: TODO_FINAL
+
+**Watch a training run** at http://localhost:8765, with its numbers and a fresh clip every few minutes:
+
+```bash
+python scripts/live.py --runs human
+```
 
 **Render** the videos:
 

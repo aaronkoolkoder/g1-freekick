@@ -31,7 +31,8 @@ def test_chase_respects_limits_and_arrives():
 def field():
     import genesis as gs
 
-    gs.init(backend=gs.cpu, precision="32", logging_level="error", seed=1)  # small enough for the CPU
+    if not gs._initialized:  # another test file may have done it
+        gs.init(backend=gs.cpu, precision="32", logging_level="error", seed=1)  # small enough for the CPU
     from g1fk.scene import KickScene
 
     k = KickScene(8, split_substeps=True, randomizable=False, wall=2, keeper=(0.2, 2.0))

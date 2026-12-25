@@ -34,7 +34,8 @@ def roll_out(env, seed, steps):
 
 @pytest.fixture(scope="module")
 def built():
-    gs.init(backend=gs.cpu, precision="32", logging_level="error", seed=1)
+    if not gs._initialized:  # another test file may have done it
+        gs.init(backend=gs.cpu, precision="32", logging_level="error", seed=1)
     from g1fk.env import FreeKickEnv
 
     env = FreeKickEnv(N, dict(level=1.0, loft=1.0, randomize=True))
