@@ -1,6 +1,6 @@
 # Training log
 
-Every run is PPO (rsl_rl 6.1) with 4,096 robots on one RTX 2080 Ti. "Attempts" are finished episodes, i.e. kicks.
+Every run is PPO on one RTX 2080 Ti. Runs 1-7 use rsl_rl 6.1 with 4,096 robots. "Attempts" are finished episodes, i.e. kicks.
 
 ## Run 1: `sanity` (v2)
 
@@ -13,7 +13,7 @@ Every run is PPO (rsl_rl 6.1) with 4,096 robots on one RTX 2080 Ti. "Attempts" a
 | Weakest | 8 m from -60°: 77% |
 
 How learning went: standing within about 2.5 minutes, touching the ball every time by 6, first goals at about 6, 63% of close
-shots by 8, and the full range unlocked by about 13 minutes.
+shots by 8, and the full range unlocked by about 12 minutes.
 
 What was learned:
 
@@ -28,8 +28,8 @@ What was learned:
 | | |
 |---|---|
 | Setup | As run 1 with 35 Nm ankles, joint speed penalty, stricter aim, and random physics, delay and noise from the first step |
-| Length | Stopped by hand after 10.7 min, 217,841 attempts, 28.6 M steps |
-| Result | Still tapping the ball at about 1 m/s with 1.5% goals; run 1 was past 80% by then |
+| Length | Stopped by hand after 11.0 min, 223,155 attempts, 29.4 M steps |
+| Result | Still tapping the ball at about 1 m/s with 2% goals; run 1 was at about 80% by then |
 
 Stopped because the goal changed to side-footed, curling shots at the corners. Learned on the way: hard conditions from
 the first step slow down the discovery of a real kick, so randomisation now switches on at curriculum level 0.3.
@@ -39,8 +39,8 @@ the first step slow down the discovery of a real kick, so randomisation now swit
 | | |
 |---|---|
 | Setup | Curling flight, rewards for side-footing, sidespin and hitting corners, random physics only from level 0.3 |
-| Length | Stopped by hand after 9.6 min, 226,999 attempts, 28.6 M steps |
-| Result | 6.5% goals, ball at 0.9 m/s, "inside" score -0.73: it poked the ball with the outside of the foot |
+| Length | Stopped by hand after 9.7 min, 228,256 attempts, 28.8 M steps |
+| Result | 8% goals, ball at 0.9-1.4 m/s, "inside" score down to -0.89: it poked the ball with the outside of the foot |
 
 Stopped for two reasons. The body started square to the target, which makes a side-foot kick awkward, so the robot now
 starts turned 34° away from the shot. And the ball was not a real football, see "Ball physics" in DECISIONS.md.
@@ -55,9 +55,9 @@ starts turned 34° away from the shot. And the ball was not a real football, see
 
 What was learned:
 
-- **The inside-of-the-boot score went from -0.73 to 0.87.** The side-on stance is the likely main cause, but the ball physics and two
+- **The inside-of-the-boot score went from -0.89 to 0.87.** The side-on stance is the likely main cause, but the ball physics and two
   reward weights changed in the same run, so this is not a clean comparison.
-- **Scoring came first, curl followed.** Sidespin stayed near zero until about minute 17, then rose to 27 rad/s in 3 minutes.
+- **Scoring came first, curl followed.** Sidespin stayed near zero until about minute 15, then rose to 28 rad/s by minute 20.
 - **What looked wrong** (`scripts/check_motion.py`, 40 kicks): the ball was struck 0.22 s after the start, without a wind-up, and the
   standing foot slid 18 cm. Shots also stayed low, peaking near 0.3 m. The next run targets all three.
 
@@ -78,13 +78,14 @@ And habit: continuing from a policy that already snaps its kick did not unlearn 
 |---|---|
 | Setup | From scratch. Technique only counts for kicks after 0.2 s and fully after 0.6 s, backswing rewarded, foot sliding costs 4x more, top-corner targets |
 | Length | 38.6 min, 831,572 attempts, 94.3 M steps, stopped by hand. The first 8 minutes shared the GPU with a game |
-| Result | 320 recorded kicks: 88-98% goals including 88% at 7 m, no falls. Kick at 0.58 s after a 0.8 m backswing |
+| Result | 320 recorded kicks: 88-98% goals including 88% at 7 m, one fall. Kick at about 0.56 s after a 0.8 m backswing |
 
 What was learned:
 
-- **Starting over worked where fine-tuning had not.** Run 5 did not add a wind-up in 17 minutes; here it appeared by itself. Run 5 was
-  also slower and had the target bug, and its wind-up rule was gentler, so the comparison is not clean either.
-- **The wind-up paid off in goals.** 7 m went from 69% to 88%, helped by a faster ball (about 10 m/s at its peak, from 8).
+- **Starting over worked where fine-tuning had not.** Run 5 did not add a wind-up in 17 minutes. Here the kick came at about 0.6 s as
+  soon as the robot kicked reliably, although the foot was only drawn far back (over 0.6 m) from minute 31 on. Run 5 was also slower and had the target bug, and its wind-up rule was gentler, so the comparison is not clean either.
+- **More goals from far out.** 7 m went from 69% to 88%, with a faster ball (about 10 m/s at its peak, from 8). The wind-up is the likely
+  reason for both, but the rewards changed as well.
 - **The foot-slide number was misleading.** It rose to 33 cm, but tracing one kick showed the standing foot within about 5 cm
   through the strike and trailing forward only afterwards.
 - **Top targets were ignored.** At 0.6 m they were too close to the low ones (up to 0.5 m), and shots asked to go to
@@ -97,3 +98,11 @@ What was learned:
 | Setup | Continued from run 6 with top targets starting at about 0.85 m and rising once 30% of them are hit |
 | Length | 22.7 min, 602,272 attempts, 67.8 M steps, paused by hand for profiling |
 | Result | Top targets rose to about 1.0 m, roughly 30% of them hit; about 75-85% goals overall during training |
+
+## Run 8: `natural`
+
+| | |
+|---|---|
+| Setup | Continued from run 7 with rewards for feet back together, relaxed arms and smooth joints, exploration noise reset to 0.4. 8,192 robots and the CUDA Graph learner in FP32 |
+| Length | TODO_FINAL |
+| Result | TODO_FINAL |

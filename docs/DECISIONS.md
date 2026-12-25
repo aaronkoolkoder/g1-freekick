@@ -26,7 +26,7 @@ One line each: decision, then reason.
 - 4 physics substeps (5 ms) per 50 Hz control step - 2 substeps is 1.7x faster, but a foot at 8 m/s would move 8 cm between contact checks.
 - Genesis's "decomposed" contact solver is forced (`env.sh`) - its autotuner decides from two samples; across runs at 4,096 robots it landed anywhere from 26k to 68k steps/s, against a steady 75k when forced. The other solver manages 19-21k.
 - 4,096 parallel robots - 75k steps/s in 3.9 GB. In the simulator alone 8,192 gives only 18% more, but the full training loop gains 41% (73k against 52k steps/s), so from run 8 on it is 8,192. 12,288 collapses to 17k (total GPU memory use was 9.5 of 11 GB; cause not investigated).
-- 10 solver iterations - 5 is about 7% faster, but the same policy then scored 57-73% instead of 80-87%, so it changes the physics.
+- 10 solver iterations - 5 is about 7% faster, but the goal rate in that profile was 73% against 80-87% in most others. This is a hint and not proof: the profiles are short, keep training, and one with 10 iterations (6,144 robots) also gave 71%. The gain was too small to risk it.
 
 ## Training
 - rsl_rl PPO - proven on legged robots and used by Genesis's own examples.
