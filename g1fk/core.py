@@ -24,10 +24,10 @@ REWARDS = {
     "joint_vel": -5e-4,
     "torque": -4e-6,
     "joint_limit": -5.0,
-    "foot_slip": -0.8,
+    "foot_slip": -1.6,
     "recover": 3.0,
     "arms": -0.3,
-    "joint_acc": -2e-3,
+    "joint_acc": -4e-3,
     # one-off events
     "shot_speed": 8.0,
     "shot_aim": 10.0,

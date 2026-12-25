@@ -66,6 +66,9 @@ if a.level is not None:
     env.level = a.level
 if a.loft is not None:
     env.loft = a.loft
+if a.resume:
+    env.success_rate, env.top_rate = infos.get("success", 0.0), infos.get("top_rate", 0.0)
+    env.reset()  # the first episodes were drawn before the curriculum was restored
 if a.reset_std:
     with torch.no_grad():
         for n, prm in runner.alg.get_policy().named_parameters():
@@ -82,7 +85,7 @@ class Stop(Exception):
 
 
 def infos():
-    return dict(level=env.level, loft=env.loft, attempts=base["attempts"] + env.attempts, success=env.success_rate,
+    return dict(level=env.level, loft=env.loft, attempts=base["attempts"] + env.attempts, success=env.success_rate, top_rate=env.top_rate,
                 env_steps=base["env_steps"] + (env.steps_done * a.num_envs), train_s=base["train_s"] + time.time() - start)
 
 

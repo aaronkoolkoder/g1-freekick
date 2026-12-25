@@ -19,7 +19,7 @@ p.add_argument("--per-cell", type=int, default=200)
 p.add_argument("--num-envs", type=int, default=4096)
 p.add_argument("--distances", type=float, nargs="*", default=[2, 3, 4, 5, 6, 7, 8])
 p.add_argument("--angles", type=float, nargs="*", default=[-60, -40, -20, 0, 20, 40, 60])
-p.add_argument("--randomize", action="store_true")
+p.add_argument("--randomize", action="store_true", help="random physics, control delay and sensor noise, as in training")
 p.add_argument("--seed", type=int, default=123)
 a = p.parse_args()
 
@@ -27,7 +27,7 @@ gs.init(backend=gs.gpu, precision="32", logging_level="error", performance_mode=
 from g1fk.env import FreeKickEnv, fast_ops
 from g1fk.policy import load_actor
 
-env = FreeKickEnv(a.num_envs, dict(randomize=a.randomize, level=1.0, loft=1.0), dict(randomizable=a.randomize), fast_ops)
+env = FreeKickEnv(a.num_envs, dict(randomize=a.randomize, level=1.0, loft=1.0, obs_noise=0.02 if a.randomize else 0.0), dict(randomizable=a.randomize), fast_ops)
 env.auto_reset = False
 actor = load_actor(a.policy, env)
 cells = [(d, ang) for d in a.distances for ang in a.angles]
