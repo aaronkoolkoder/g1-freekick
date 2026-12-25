@@ -37,13 +37,16 @@ class FusedPolicy:
         self.mean = norm._mean.flatten().float().clone()
         self.inv_std = 1.0 / (norm._std.flatten().float() + norm.eps)
         layers = [m for m in actor.mlp if isinstance(m, torch.nn.Linear)]
-        self.w = [m.weight.detach().float().clone() for m in layers]
-        self.b = [m.bias.detach().float().clone() for m in layers]
-        if fp16:  # pad to multiples of 16 and replicate the bias across a tile
-            up = lambda x: (x + 15) // 16 * 16
-            pad = lambda t, r, c: torch.nn.functional.pad(t, (0, c - t.shape[1], 0, r - t.shape[0]))
-            self.b = [pad(b[:, None].expand(-1, 16), up(len(b)), 16).contiguous() for b in self.b]
-            self.w = [pad(w, up(w.shape[0]), up(w.shape[1])).half().contiguous() for w in self.w]
+        # The kernels want layers padded to multiples of 16, stored as panels: [panel][input][neuron in panel].
+        panel, up = 16 if fp16 else 8, lambda x: (x + 15) // 16 * 16
+        pad = lambda t, r, c: torch.nn.functional.pad(t, (0, c - t.shape[1], 0, r - t.shape[0]))
+        self.w, self.b = [], []
+        for m in layers:
+            rows, cols = up(m.out_features), up(m.in_features)
+            w = pad(m.weight.detach().float(), rows, cols).view(rows // panel, panel, cols).transpose(1, 2)
+            self.w.append((w.half() if fp16 else w).contiguous())
+            tile = 16 if fp16 else 1  # FP16 loads the bias as a tile, one identical column per robot
+            self.b.append(pad(m.bias.detach().float()[:, None].expand(-1, tile), rows, tile).contiguous())
 
     def __call__(self, obs):
         return _C.policy(obs, self.mean, self.inv_std, self.w, self.b, self.fp16)
