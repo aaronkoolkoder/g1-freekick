@@ -38,6 +38,7 @@ Keep it in the Linux file system (for example `~/code`), not under `/mnt/c`, whi
 ```bash
 uv venv --python 3.12 .venv
 uv pip install torch==2.14.1+cu126 --index-url https://download.pytorch.org/whl/cu126
+uv pip install "setuptools>=77"
 uv pip install -e . torch==2.14.1+cu126
 source env.sh                              # in every new shell, from the repository folder
 python setup.py build_ext --inplace        # builds the CUDA kernels, about 35 s

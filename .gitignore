@@ -9,3 +9,8 @@ private/
 *.so
 *.log
 .pytest_cache/
+*.pt
+!policies/*.pt
+*.npz
+.env
+assets/motion/

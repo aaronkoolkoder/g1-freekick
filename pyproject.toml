@@ -12,6 +12,11 @@ build-backend = "setuptools.build_meta"
 packages = ["g1fk"]
 
 # Keep PyTorch on the CUDA 12.6 build so it matches the nvcc used for the kernels.
+[tool.uv]
+# A rendering dependency of Genesis asks for a newer nvrtc than this PyTorch build pins; the older one works.
+override-dependencies = ["nvidia-cuda-nvrtc-cu12==12.6.85"]
+no-build-isolation-package = ["g1fk"]  # setup.py needs the installed torch to build the kernels
+
 [tool.uv.sources]
 torch = { index = "pytorch-cu126" }
 

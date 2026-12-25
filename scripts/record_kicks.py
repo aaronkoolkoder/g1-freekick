@@ -6,6 +6,7 @@ The goal net is only a recording aid: it brakes a ball that has already crossed 
 """
 import argparse
 import math
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -107,6 +108,7 @@ if __name__ == "__main__":
     if moves:  # poses of the wall players, then the keeper's body and gloves: (kick, time, body, 7)
         more = dict(blockers=torch.stack(moves, 1).numpy(), wall=a.wall, keeper=np.array(scene["keeper"] or ()))
         more |= {f"{k}_touched": b.touched.cpu().numpy() for k, b in (("wall", env.k.wall), ("keeper", env.k.keeper)) if b}
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(
         a.out, robot=torch.stack(robot, 1).numpy(), ball=torch.stack(ball, 1).numpy(), position=which.cpu().numpy(),
         names=np.array(list(POSITIONS)), joints=np.array([j.name for j in joints]), goal=env.goal.cpu().numpy(),
