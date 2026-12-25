@@ -133,8 +133,8 @@ What was learned:
 | | |
 |---|---|
 | Setup | Continued from run 9 with the corrected boot friction (`grip`), then also with the corrected ground contacts (`ground`, continued as `ground2` after a shutdown). Noise reset to 0.35, otherwise as run 9 |
-| Length | `grip` 11.8 min, 253,667 attempts, 34.6 M steps. `ground` 9.6 min, 267,047 attempts, 36.1 M steps. Both stopped by hand |
-| Result | `ground` was back at 96% goals and 80% of the top-corner kicks during training when it was stopped |
+| Length | `grip` 11.8 min, 253,667 attempts, 34.6 M steps. `ground` 9.6 min, 267,047 attempts, 36.1 M steps. Both stopped by hand. `ground2` 45.0 min, 1,526,023 attempts, 202.1 M steps, time limit |
+| Result | `ground` was back at 96% goals and 80% of the top-corner kicks during training when it was stopped. `ground2` scored 99.2% of 9,800 evaluation kicks, 98.1% with randomised physics |
 
 What was learned:
 
@@ -142,6 +142,30 @@ What was learned:
 - **The feet had been standing on the ball's ground too** (see "Ground under feet and ball" in [DECISIONS.md](DECISIONS.md)). On the corrected ground the run 9
   policy scored 74% of 192 kicks, against 92% before.
 
-## Under way
+## Run 11: `human` and `human_smooth`
 
-- **Run 11, `human`:** learns from scratch with a reward for moving like a recorded human kick, on the corrected contacts.
+| | |
+|---|---|
+| Setup | From scratch, with a reward for moving like a recorded human kick. Then a smoothing stage with little noise and the continuous-kick rewards |
+| Length | `human` 120.0 min, 4,182,702 attempts, 596.1 M steps, time limit. `human_smooth` 25.2 min, 829,579 attempts, 123.5 M steps, stopped after 25 min without progress |
+| Result | 58.0% of 9,800 evaluation kicks scored, 12.8% falls. From 2 m 94%, from 8 m 24%. Not used further |
+
+What was learned:
+
+- **It moves its arms and body more, but it kicks worse.** The ball leaves at about 4 m/s, against about 10 m/s in the other runs, and the targets never rose off the ground.
+- **It hops and slides.** The planted foot moves 0.82 m on average, against 0.20 m in run 12. High rewards for a continuous kick did not show this, the recorded motion did.
+
+## Run 12: `flow`
+
+| | |
+|---|---|
+| Setup | Continued from `ground2` with three rewards for one continuous kick (see "One continuous kick" in [DECISIONS.md](DECISIONS.md)), noise reset to 0.4 |
+| Length | 25.0 min, 877,855 attempts, 116.4 M steps, stopped after 25 min without progress. With all runs it builds on: 6,720,991 attempts, 867.1 M steps, 4.1 h |
+| Result | 98.7% of 9,800 evaluation kicks scored, 97.2% with randomised physics, 0.05% falls |
+
+What was learned:
+
+- **The hesitation is gone.** Over 12 top-corner kicks the foot now speeds up all the way to the ball (0.6 to 5.7 m/s). Before, it went from 2.6 down to 0.9 and up to 5.4 m/s.
+- **The leg follows through.** It reaches 52 cm past the ball, before 27 cm, and is set down 37 cm past it, before 12 cm.
+- **It cost about half a percent of goals:** 98.7% against 99.2%. The weakest spot is 8 m from the far left at 85%, before 89%.
+- **A wall still stops it.** With two players in the way 35% go in, and 5% when the wall stands in the line of the shot. No run was trained against a wall.
