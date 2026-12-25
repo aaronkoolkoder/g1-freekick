@@ -1,0 +1,158 @@
+[
+ {
+  "kernel": "reward",
+  "robots": 1024,
+  "ms": {
+   "pytorch": 1.5302,
+   "cuda": 0.0146
+  },
+  "speedup": {
+   "cuda": 105.1
+  }
+ },
+ {
+  "kernel": "observation",
+  "robots": 1024,
+  "ms": {
+   "pytorch": 0.6001,
+   "cuda": 0.0225
+  },
+  "speedup": {
+   "cuda": 26.7
+  }
+ },
+ {
+  "kernel": "ball flight",
+  "robots": 1024,
+  "ms": {
+   "pytorch": 445.2174,
+   "cuda": 0.2459
+  },
+  "speedup": {
+   "cuda": 1810.4
+  }
+ },
+ {
+  "kernel": "policy",
+  "robots": 1024,
+  "ms": {
+   "pytorch": 0.2009,
+   "torch_compile": 0.306,
+   "cuda_graph": 0.1929,
+   "pytorch_fp16": 0.0909,
+   "cuda_fp32": 0.4608,
+   "cuda_fp16_wmma": 0.0904
+  },
+  "speedup": {
+   "torch_compile": 0.7,
+   "cuda_graph": 1.0,
+   "pytorch_fp16": 2.2,
+   "cuda_fp32": 0.4,
+   "cuda_fp16_wmma": 2.2
+  }
+ },
+ {
+  "kernel": "reward",
+  "robots": 4096,
+  "ms": {
+   "pytorch": 1.4751,
+   "cuda": 0.0135
+  },
+  "speedup": {
+   "cuda": 109.5
+  }
+ },
+ {
+  "kernel": "observation",
+  "robots": 4096,
+  "ms": {
+   "pytorch": 0.7721,
+   "cuda": 0.0238
+  },
+  "speedup": {
+   "cuda": 32.5
+  }
+ },
+ {
+  "kernel": "ball flight",
+  "robots": 4096,
+  "ms": {
+   "pytorch": 596.8671,
+   "cuda": 0.4506
+  },
+  "speedup": {
+   "cuda": 1324.7
+  }
+ },
+ {
+  "kernel": "policy",
+  "robots": 4096,
+  "ms": {
+   "pytorch": 0.4342,
+   "torch_compile": 0.3908,
+   "cuda_graph": 0.3177,
+   "pytorch_fp16": 0.1049,
+   "cuda_fp32": 1.1351,
+   "cuda_fp16_wmma": 0.1905
+  },
+  "speedup": {
+   "torch_compile": 1.1,
+   "cuda_graph": 1.4,
+   "pytorch_fp16": 4.1,
+   "cuda_fp32": 0.4,
+   "cuda_fp16_wmma": 2.3
+  }
+ },
+ {
+  "kernel": "reward",
+  "robots": 16384,
+  "ms": {
+   "pytorch": 2.5393,
+   "cuda": 0.0841
+  },
+  "speedup": {
+   "cuda": 30.2
+  }
+ },
+ {
+  "kernel": "observation",
+  "robots": 16384,
+  "ms": {
+   "pytorch": 0.6952,
+   "cuda": 0.1556
+  },
+  "speedup": {
+   "cuda": 4.5
+  }
+ },
+ {
+  "kernel": "ball flight",
+  "robots": 16384,
+  "ms": {
+   "pytorch": 436.6921,
+   "cuda": 0.3645
+  },
+  "speedup": {
+   "cuda": 1197.9
+  }
+ },
+ {
+  "kernel": "policy",
+  "robots": 16384,
+  "ms": {
+   "pytorch": 1.1493,
+   "torch_compile": 1.0645,
+   "cuda_graph": 1.1919,
+   "pytorch_fp16": 0.3752,
+   "cuda_fp32": 4.4071,
+   "cuda_fp16_wmma": 0.7479
+  },
+  "speedup": {
+   "torch_compile": 1.1,
+   "cuda_graph": 1.0,
+   "pytorch_fp16": 3.1,
+   "cuda_fp32": 0.3,
+   "cuda_fp16_wmma": 1.5
+  }
+ }
+]
