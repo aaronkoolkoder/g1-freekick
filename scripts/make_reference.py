@@ -241,19 +241,57 @@ def build(path, fps=None, foot=None, contact_s=None, before=0.6, after=1.2, blen
 SOLE = np.array([[x, y, -0.035] for x in (-0.05, 0.12) for y in (-0.03, 0.03)])  # lowest points of a foot, ankle frame
 
 
-def lowest_sole(c):
-    """Height of the lowest sole point in every frame."""
+def lowest_sole(c, sides=("left", "right")):
+    """Height of the lowest sole point of these feet in every frame."""
     import mujoco
     feet(c)  # loads the model
     m, d = _model, mujoco.MjData(_model)
     adr, root = [m.joint(n).qposadr[0] for n in NAMES], m.joint("floating_base_joint").qposadr[0]
-    ids = [m.body(f"{s}_ankle_roll_link").id for s in ("left", "right")]
+    ids = [m.body(f"{s}_ankle_roll_link").id for s in sides]
     out = np.zeros(len(c))
     for k in range(len(c)):
         d.qpos[root:root + 3], d.qpos[root + 3:root + 7], d.qpos[adr] = c.pos[k], c.quat[k], c.q[k]
         mujoco.mj_kinematics(m, d)
         out[k] = min((d.xpos[i] + SOLE @ d.xmat[i].reshape(3, 3).T)[:, 2].min() for i in ids)
     return out
+
+
+def lift_swing(clip, t, clear=0.05, start=-0.24, full=-0.10, end=0.0):
+    """Bend the kicking leg so that the boot passes `clear` m above the ground on its way to the ball.
+
+    The robot's leg is not that of the person in the recording: copied exactly, its toe goes 5 mm into the ground 0.04 s
+    before contact, which stops the swing. The ankle keeps its place seen from above. Changes clip.q, returns the lift.
+    """
+    import mujoco
+    m, d = _model, mujoco.MjData(_model)
+    adr, root = [m.joint(n).qposadr[0] for n in NAMES], m.joint("floating_base_joint").qposadr[0]
+    foot = m.body("right_ankle_roll_link").id
+    leg = [NAMES.index(f"right_{n}_joint") for n in ("hip_pitch", "knee", "ankle_pitch")]
+
+    def where(k, q):
+        d.qpos[root:root + 3], d.qpos[root + 3:root + 7], d.qpos[adr] = clip.pos[k], clip.quat[k], q
+        mujoco.mj_kinematics(m, d)
+        return np.append(d.xpos[foot][:2], (d.xpos[foot] + SOLE @ d.xmat[foot].reshape(3, 3).T)[:, 2].min())
+
+    ease = np.array([1.0, 1.0, 0.1])  # lift the leg rather than only the toe
+    change = np.zeros((len(t), 3))
+    for k in np.flatnonzero((t > start) & (t < end + 0.1)):
+        q, first = clip.q[k].copy(), where(k, clip.q[k])
+        u = np.clip((t[k] - start) / (full - start), 0, 1)
+        goal = first.copy()
+        goal[2] = max(first[2], clear * u * u * (3 - 2 * u))
+        for _ in range(30):
+            err = goal - where(k, q)
+            J = np.empty((3, 3))
+            for i, j in enumerate(leg):
+                q[j] += 1e-4
+                J[:, i] = (where(k, q) - (goal - err)) / 1e-4
+                q[j] -= 1e-4
+            q[leg] += np.clip(ease * (J.T @ np.linalg.solve(J * ease @ J.T + 1e-4 * np.eye(3), err)), -0.1, 0.1)
+        change[k] = q[leg] - clip.q[k][leg]
+    kernel = np.array([1, 2, 3, 2, 1]) / 9
+    clip.q[:, leg] += np.column_stack([np.convolve(np.pad(x, 2), kernel, "valid") for x in change.T])
+    return np.abs(change).max(0)
 
 
 def build_runup(path, before=2.2, after=1.2, approach=0.35, reach=0.165, blend=0.3):
@@ -279,10 +317,17 @@ def build_runup(path, before=2.2, after=1.2, approach=0.35, reach=0.165, blend=0
     axis = lambda a, i: np.stack([np.cos(a / 2)] + [np.sin(a / 2) * (j == i) for j in range(3)], -1)
     quat = qmul(qmul(yaw_quat(yaw), axis(pitch, 1)), axis(roll, 0))
     clip = Clip(1 / DT, np.zeros((len(idx), 3)), quat, ref["q"].astype(float))
-    height = -lowest_sole(clip)
+    t = ref["t"]
+    # From the moment the left foot is planted until the kicking foot is back down, the left foot alone carries the robot.
+    height = -np.where((t > -0.14) & (t < 0.7), lowest_sole(clip, ("left",)), lowest_sole(clip))
     height = np.convolve(np.pad(height, 2, "edge"), np.ones(5) / 5, "valid")
-    pos = np.column_stack((path_xy, height))
-    dq = np.gradient(ref["q"].astype(float), DT, axis=0)
+    pos = clip.pos = np.column_stack((path_xy, height))
+    lifted = lift_swing(clip, t)
+    ref["q"] = clip.q
+    ref["feet"] = qrot_inv(np.repeat(quat[:, None], 2, 1), feet(clip) - pos[:, None])
+    swing = (t > -0.12) & (t < 0.3)
+    report.update(lifted=lifted, swing_clearance=lowest_sole(clip, ("right",))[swing].min())
+    dq = np.gradient(clip.q, DT, axis=0)
     step = qmul(quat[2:], quat[:-2] * [1, -1, -1, -1])
     step *= np.sign(step[:, :1])
     ang = np.pad(2 * step[:, 1:] / (2 * DT), ((1, 1), (0, 0)), "edge")  # world frame
