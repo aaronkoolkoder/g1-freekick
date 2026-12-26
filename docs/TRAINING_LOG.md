@@ -185,3 +185,19 @@ What was learned:
 - **`mimic2` left out the swing.** It walked up, set its foot down and nudged the ball at 0.6 m/s. A robot that holds its kicking leg still keeps about 90% of the style
   rewards, because the swing is short and is averaged with all other joints. The kicking foot now has its own reward for place and velocity, and an attempt ends when it is
   too far from the recorded swing.
+
+## Run 14: `mimic3`, `mimic4` and `strike`
+
+| | |
+|---|---|
+| Setup | Continued from `mimic2` over the full range of positions, with a reward for the recorded swing of the kicking foot (`mimic3`). Then with the swing lifted clear of the ground (`mimic4`), and then with attempts ending when the ball is not hit and more reward for the shot (`strike`) |
+| Length | `mimic3` 11.6 min, 415,608 attempts, 33.3 M steps. `mimic4` 13.6 min, 286,138 attempts, 38.1 M steps. `strike` 36.4 min, 794,687 attempts, 105.3 M steps. All stopped by hand |
+| Result | The first natural kick: run-up, swing with a lean, high follow-through. At the end of `strike` 76% of the training kicks were goals. 22 of 36 recorded kicks were goals, and 29 of the 36 ended in a fall 2.3 to 3.4 s after the kick |
+
+What was learned:
+
+- **The recording itself blocked the swing.** Its toe went 5 mm into the ground just before contact, which the robot could not copy. In `mimic3` 41% of attempts touched the ball at
+  most. With the foot lifted, `mimic4` learned the whole swing in about 10 minutes.
+- **The full swing first went past the ball.** All 36 recorded kicks of `mimic4` missed it and fell. Ending an attempt that does not send the ball off fixed that within 5 minutes.
+- **The strike is realistic.** After 15 minutes of `strike`, over 512 kicks: 10 ms contact, ball 7.1 m/s from a boot at 7.9 m/s, motors within their torque and speed limits.
+- **It fell once the training attempts would have ended.** They stopped 2 s after the kick, so standing longer was never practised. The next run goes on to the end of the episode.
