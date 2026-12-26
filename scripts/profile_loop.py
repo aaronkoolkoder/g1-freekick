@@ -21,6 +21,7 @@ p.add_argument("--learner", choices=("rsl_rl", "graph", "graph_fp32"), default="
 p.add_argument("--num-envs", type=int, default=4096)
 p.add_argument("--iterations", type=int, default=12)
 p.add_argument("--rigid", default="{}", help="JSON with extra RigidOptions")
+p.add_argument("--config", help="config.json of a training run, to time its exact settings instead of the standing kick")
 p.add_argument("--out")
 a = p.parse_args()
 gs.init(backend=gs.gpu, precision="32", logging_level="error", performance_mode=True, seed=1)
@@ -31,7 +32,8 @@ from g1fk.env import FreeKickEnv
 from g1fk.policy import train_cfg
 
 ops = kernels if a.ops == "cuda" else core
-env = FreeKickEnv(a.num_envs, dict(randomize=True, obs_noise=0.02), dict(randomizable=True, rigid=json.loads(a.rigid)), ops)
+run = json.loads(Path(a.config).read_text())["env"] if a.config else {}
+env = FreeKickEnv(a.num_envs, dict(randomize=True, obs_noise=0.02) | run, dict(randomizable=True, rigid=json.loads(a.rigid)), ops)
 cfg = train_cfg("profile")
 if a.learner != "rsl_rl":
     cfg["algorithm"]["class_name"] = "g1fk.fast_ppo:GraphPPO"
@@ -82,7 +84,7 @@ torch.cuda.synchronize()
 wall = (time.perf_counter() - t0) / a.iterations
 ms = {k: round(1000 * v / a.iterations, 1) for k, v in sorted(spent.items(), key=lambda x: -x[1])}
 ms["other"] = round(1000 * wall - sum(ms.values()), 1)
-res = dict(ops=a.ops, learner=a.learner, robots=a.num_envs, rigid=json.loads(a.rigid), ms_per_iteration=round(1000 * wall, 1),
+res = dict(config=a.config and Path(a.config).parent.name, ops=a.ops, learner=a.learner, robots=a.num_envs, rigid=json.loads(a.rigid), ms_per_iteration=round(1000 * wall, 1),
            steps_per_s=round(a.num_envs * 24 / wall), goal_rate=round(env.success_rate, 3), stages_ms=ms)
 if hasattr(runner.alg, "_skipped"):
     res["skipped_fp16_last_update"] = runner.alg._skipped.tolist()

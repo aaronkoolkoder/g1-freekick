@@ -22,11 +22,10 @@ clips, out, res = Path(a.clips), Path(a.out), (1280, 720)
 out.mkdir(parents=True, exist_ok=True)
 
 # Every position is seen from several sides; a slow replay follows the live kick.
-REEL = ["center_behind", "center_slow", "center_side", "center_keeper", "left_angle_behind", "left_angle_side", "left_angle_slow",
-        "right_angle_keeper", "right_angle_behind", "right_angle_side", "right_angle_slow", "miss_1_behind", "miss_1_slow", "long_range_behind",
-        "long_range_overhead", "long_range_slow", "long_range_keeper", "tight_angle_side", "tight_angle_slow", "tight_angle_behind", "tight_angle_overhead",
-        "miss_2_side", "miss_2_behind", "miss_2_slow", "top_corner_behind", "top_corner_slow", "top_corner_flight", "top_corner_side",
-        "top_corner_keeper"]
+REEL = ["center_behind", "center_slow", "center_keeper", "left_angle_behind", "left_angle_slow", "right_angle_keeper", "right_angle_side",
+        "long_range_behind", "long_range_slow", "tight_angle_side", "tight_angle_overhead", "miss_1_behind", "miss_2_behind",
+        "duel_behind", "duel_keeper", "top_corner_behind", "top_corner_slow", "top_corner_flight"]
+DUEL = "duel_"  # a kick against the goalkeeper, copied into the clips folder from a second recording
 
 
 def ffmpeg(*args):
@@ -67,7 +66,7 @@ def join(files, target):
 
 
 index = {r["label"]: r for r in json.loads((clips / "index.json").read_text())}
-have = [clips / f"{n}.mp4" for n in REEL if (clips / f"{n}.mp4").exists() and n.rsplit("_", 1)[0] in index]
+have = [clips / f"{n}.mp4" for n in REEL if (clips / f"{n}.mp4").exists() and (n.startswith(DUEL) or n.rsplit("_", 1)[0] in index)]
 missing = [n for n in REEL if clips / f"{n}.mp4" not in have]
 if missing:
     print("not rendered, left out:", ", ".join(missing))
@@ -77,7 +76,7 @@ misses = sum(r["label"].startswith("miss") for r in index.values())
 closing = [f"Shown: a well-aimed kick from each position, and {misses} {'miss' if misses == 1 else 'misses'} picked at random"]
 if a.eval:
     e = json.loads(Path(a.eval).read_text())
-    closing.insert(0, f"{100 * e['goal']:.0f}% goals over {e['attempts']:,} evaluation kicks from 2 to 8 m")
+    closing.insert(0, f"{100 * e['goal']:.0f}% goals over {e['attempts']:,} test kicks from {min(c['distance'] for c in e['cells']):g} to {max(c['distance'] for c in e['cells']):g} m, without a goalkeeper")
 card(clips / "card_close.mp4", "Unitree G1 free kicks", closing, 3.5)
 join([clips / "card_open.mp4", *have, clips / "card_close.mp4"], out / "highlights.mp4")
 

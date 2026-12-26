@@ -47,7 +47,7 @@ def add(kernel, n, **ms):
 
 
 with torch.inference_mode():
-    for n in (1024, 4096, 16384):
+    for n in (1024, 4096, 8192, 16384):
         r = lambda *s: torch.randn(n, *s, device=D)
         s, w = reward_state(n), torch.tensor(list(core.REWARDS.values()), device=D)
         add("reward", n, pytorch=timeit(lambda: core.compute_rewards(s, w, 0.02)),
@@ -55,8 +55,8 @@ with torch.inference_mode():
         q = torch.nn.functional.normalize(r(4), dim=-1)
         obs = (r(3), q, r(3), r(23), r(23), r(23)[0], r(23), r(3), r(3), r(2, 3), r(2), r(), r() > 0)
         add("observation", n, pytorch=timeit(lambda: core.compute_obs(*obs)), cuda=timeit(lambda: kernels.compute_obs(*obs)))
-        pos = torch.stack((-2 - 6 * torch.rand(n, device=D), r(), torch.full((n,), 0.11, device=D)), -1)
-        vel = torch.stack((3 + 5 * torch.rand(n, device=D), 0.3 * r(), 3 * torch.rand(n, device=D)), -1)
+        pos = torch.stack((-5 - 15 * torch.rand(n, device=D), r(), torch.full((n,), 0.11, device=D)), -1)
+        vel = torch.stack((10 + 5 * torch.rand(n, device=D), r(), 6 * torch.rand(n, device=D)), -1)
         ang = torch.zeros_like(vel)
         add("ball flight", n, pytorch=timeit(lambda: core.predict_crossing(pos, vel, ang), reps=5, warm=1),
             cuda=timeit(lambda: kernels.predict_crossing(pos, vel, ang)))
