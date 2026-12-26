@@ -74,7 +74,7 @@ if missing:
 
 card(clips / "card_open.mp4", "Unitree G1 free kicks", ["One learned policy, simulated in Genesis", "The orange ring is where it was asked to aim"], 2.5)
 misses = sum(r["label"].startswith("miss") for r in index.values())
-closing = [f"Shown: a well-aimed kick from each position, and {misses} misses picked at random"]
+closing = [f"Shown: a well-aimed kick from each position, and {misses} {'miss' if misses == 1 else 'misses'} picked at random"]
 if a.eval:
     e = json.loads(Path(a.eval).read_text())
     closing.insert(0, f"{100 * e['goal']:.0f}% goals over {e['attempts']:,} evaluation kicks from 2 to 8 m")

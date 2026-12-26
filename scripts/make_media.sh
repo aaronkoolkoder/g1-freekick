@@ -4,7 +4,8 @@
 #   scripts/make_media.sh logs/final/final.pt                              # full set into media/
 #   MEDIA=/tmp/m scripts/make_media.sh POLICY --res 640 360 --stride 8     # quick check, extra options go to the renderer
 #
-# WORK is the scratch folder for the recording and single clips, EVAL an evaluation JSON for the closing card.
+# WORK is the scratch folder for the recording and single clips, EVAL an evaluation JSON for the closing card,
+# RUNUP the reference motion for a policy trained with a run-up.
 set -eo pipefail
 cd "$(dirname "$0")/.."
 source env.sh
@@ -16,7 +17,7 @@ rm -rf "$work/clips"  # never mix clips from two policies
 
 step() { echo; echo "== $1 ($(date +%T))"; }
 step "record"
-python scripts/record_kicks.py "$policy" --out "$work/kicks.npz"
+python scripts/record_kicks.py "$policy" ${RUNUP:+--runup "$RUNUP"} ${LOFT:+--loft "$LOFT"} --out "$work/kicks.npz"
 step "render"
 python scripts/render_videos.py --kicks "$work/kicks.npz" --out "$work/clips" "$@"
 step "reel"
