@@ -29,7 +29,7 @@ MEANING = {
     "recover": "after the kick: feet back together, full when they are within 0.3 m of each other, nothing from 0.8 m",
     "arms": f"sum of squared distances of the {core.NUM_JOINTS - core.FIRST_ARM} arm joints from the relaxed pose",
     "joint_acc": "sum of squared changes in joint speed from one step to the next",
-    "shot_speed": f"ball speed towards the target, full at {num(core.SPEED_REF)} m/s, falling again above {core.SPEED_SOFT_MAX} m/s (technique over power)",
+    "shot_speed": f"ball speed towards the target, full at {num(core.SPEED_REF)} m/s, falling again above {core.SPEED_SOFT_MAX} m/s",
     "shot_aim": "predicted crossing point: average of `close` for the sideways and the height error",
     "inside": f"struck with the inside of the right boot, full at a cosine of {core.INSIDE_FULL}",
     "curl": "sidespin that bends the ball to the left, full where more spin would add no more bend at that speed",

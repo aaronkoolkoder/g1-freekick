@@ -158,7 +158,7 @@ The tables are generated from `core.REWARDS` by `python scripts/reward_table.py`
 
 | Term | Weight | What it measures |
 |---|---:|---|
-| `shot_speed` | 8 | ball speed towards the target, full at 10 m/s, falling again above 14.0 m/s (technique over power) |
+| `shot_speed` | 8 | ball speed towards the target, full at 18 m/s, falling again above 24.0 m/s |
 | `shot_aim` | 10 | predicted crossing point: average of `close` for the sideways and the height error |
 | `inside` | 6 | struck with the inside of the right boot, full at a cosine of 0.7 |
 | `curl` | 5 | sidespin that bends the ball to the left, full where more spin would add no more bend at that speed |

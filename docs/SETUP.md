@@ -42,7 +42,7 @@ uv pip install "setuptools>=77"
 uv pip install -e . torch==2.14.1+cu126
 source env.sh                              # in every new shell, from the repository folder
 python setup.py build_ext --inplace        # builds the CUDA kernels, about 35 s
-python -m pytest tests                     # 73 tests, needs the GPU; 10 are skipped until the human kick is there (see README)
+python -m pytest tests                     # 76 tests, needs the GPU; 10 are skipped until the human kick is there (see README)
 ```
 
 The versions that matter are PyTorch 2.14.1 (CUDA 12.6), Genesis 1.7.0 and rsl_rl 6.1.0. Without the compiled kernels, everything

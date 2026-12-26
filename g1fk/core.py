@@ -43,8 +43,8 @@ NUM_DENSE = 16
 
 STAND_Z = 0.77
 FIRST_ARM = 13  # joints from here on are the arms
-SPEED_REF = 10.0  # m/s along the ground towards the target, shot speed that earns the full speed reward
-SPEED_SOFT_MAX = 14.0  # m/s, beyond this extra power loses reward: finesse, not force
+SPEED_REF = 18.0  # m/s along the ground towards the target, shot speed that earns the full speed reward
+SPEED_SOFT_MAX = 24.0  # m/s, beyond this extra power loses reward
 INSIDE_FULL = 0.7  # cosine between shot direction and the inner side of the boot that counts as fully side-footed
 AIM_WIDE, AIM_TIGHT = 1.0, 0.25  # m, on the goal plane
 DAWDLE_AFTER = 1.6  # s allowed before the ball has to be kicked

@@ -28,6 +28,7 @@ p.add_argument("--obs-noise", type=float, default=0.0)
 p.add_argument("--kernels", action="store_true", help="use the CUDA kernels in place of the PyTorch maths")
 p.add_argument("--entropy", type=float, default=0.004)
 p.add_argument("--set", nargs="*", default=[], help="reward overrides, e.g. goal=20 fall=-10")
+p.add_argument("--env", nargs="*", default=[], help="other settings of the environment, e.g. power=1 low_driven=10, see DEFAULTS in g1fk/env.py")
 p.add_argument("--style", help="reference kick to move like, see scripts/make_reference.py")
 p.add_argument("--runup", action="store_true", help="walk up to the ball; --style must be a reference made with --runup")
 p.add_argument("--full-share", type=float, default=0.35, help="share of episodes with the whole run-up")
@@ -67,11 +68,15 @@ for item in a.set:
     k, v = item.split("=")
     assert k in weights, k
     weights[k] = float(v)
+from g1fk.env import DEFAULTS
+
+more = dict(item.split("=") for item in a.env)
+assert all(isinstance(DEFAULTS.get(k), float) for k in more), more
 env = FreeKickEnv(a.num_envs, dict(randomize=a.randomize, obs_noise=a.obs_noise, reward_weights=weights, style=a.style, flow=a.flow, runup=a.runup, full_share=a.full_share,
                                               style_weight=a.style_weight, max_drift=a.max_drift, swing_weight=a.swing_weight,
                                               max_swing_gap=a.max_swing_gap, must_hit=a.must_hit, technique=a.technique, settle_s=a.settle, leg_free=a.leg_free, latest_start=a.latest_start,
                                               **(dict(level_step=0.0) if a.fixed_level else {}),
-                                              far_bias=a.far_bias, inswing_share=a.inswing),
+                                              far_bias=a.far_bias, inswing_share=a.inswing, **{k: float(v) for k, v in more.items()}),
                   dict(substeps=a.substeps, randomizable=a.randomize), kernels)
 log_dir = Path("logs") / a.name
 log_dir.mkdir(parents=True, exist_ok=True)

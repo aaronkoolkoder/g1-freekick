@@ -122,3 +122,11 @@ One line each: decision, then reason.
 - All free kicks in the videos start outside the penalty area (17 to 20 m), and there are two penalties - closer free kicks inside the box do not exist in football. The policy itself is unchanged and was trained from 5 to 20 m.
 - For each spot the video shows a goal without a bounce if there is one, from the faster half, closest to its aim point. Only 65% of the free kicks from there score without a bounce, so the README gives both rates.
 - No goalkeeper in the videos or the README any more - asked for by the project's owner. The tests against one stay in the environment notes.
+
+## Two kinds of shots, and power
+- The robot is to learn an arched shot into the top corner and a low-driven one into the bottom corner - asked for by the project's owner. Until v39 its low shots from 18 to 20 m rose above 3 m and dropped into the bottom corner, which gives a goalkeeper about 1.5 s.
+- Power is rewarded the way studies of players describe it: foot speed, a push of the standing leg, the body moving on through the ball. Sources, numbers and comparison are in [KICK_POWER.md](KICK_POWER.md).
+- Full reward for ball speed at 18 m/s along the ground, less only above 24 (was 10 and 14) - the old limits were set for finesse and held the robot exactly where it is, at about 14 m/s along the ground.
+- Copying the recorded kick counts for only 20% around the strike - the recorded foot moves at 6.6 m/s, half as fast as the robot's already does.
+- Top corners are asked for as far as a ball at 16.5 m/s can lift, which covers all 20 m (was 12.5).
+- The interrupted run `polish` (sliding foot, more curl) was never evaluated. Its harder price for sliding (-30) is part of the new run.
