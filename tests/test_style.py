@@ -155,3 +155,25 @@ def test_waits_for_a_late_kick_but_not_forever(files):
     assert torch.allclose(ref.at(torch.tensor([9.0]))["q"][0], torch.tensor(C.DEFAULT_Q, dtype=torch.float32), atol=1e-4)
     s["kicked"] = no  # never kicked: standing around must not collect style rewards
     assert T.tracking_rewards(s, ref, torch.ones(4), 0.02)[0].item() == 0
+
+
+def test_technique_wants_the_chest_over_the_ball():
+    from g1fk import style
+
+    ref = type("R", (), {"phase": staticmethod(lambda time, kick_time, kicked: time)})
+    a = torch.deg2rad(torch.tensor([-3.0, -21.0, -12.0, -21.0, -3.0]))  # lean towards the target
+    yaw = torch.tensor([0.0, 0.7, -1.2, 2.0, 0.3])
+    # A turn about the axis to the left of the shot, then about the vertical: leaning towards +x tips the head to the target.
+    c, s, hc, hs = (yaw / 2).cos(), (yaw / 2).sin(), (a / 2).cos(), (a / 2).sin()
+    quat = torch.stack((c * hc, -s * hs, c * hs, s * hc), -1)
+    assert torch.allclose(style.lean(quat, yaw), a, atol=1e-5)
+    spot = torch.tensor([[-8.0, 1.0, 0.11]]).repeat(5, 1)
+    behind = torch.tensor([0.10, 0.17, 0.10, 0.17, 0.10])
+    foot = torch.zeros(5, 2, 3)
+    foot[:, 0, 0] = spot[:, 0] - behind * yaw.cos() - 0.2 * yaw.sin()
+    foot[:, 0, 1] = spot[:, 1] - behind * yaw.sin() + 0.2 * yaw.cos()
+    assert torch.allclose(style.plant_behind(foot, spot, yaw), behind, atol=1e-5)
+    state = dict(time=torch.tensor([0.0, 0.0, 0.0, 0.0, 0.2]), kick_time=None, kicked=None, base_quat=quat, foot_pos=foot, shot_yaw=yaw)
+    r = style.technique_reward(state, ref, spot, torch.tensor([False, False, True, True, False]), 0.02)
+    full = 0.02 * sum(style.TECHNIQUE_WEIGHTS)
+    assert torch.allclose(r[[0, 2]], torch.full((2,), full)) and r[1] < 0.2 * full and r[1] < r[3] < 0.6 * full and r[4] == 0

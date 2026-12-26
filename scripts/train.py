@@ -34,6 +34,7 @@ p.add_argument("--full-share", type=float, default=0.35, help="share of episodes
 p.add_argument("--style-weight", type=float, default=1.0, help="multiplies the rewards for moving like the reference")
 p.add_argument("--task-weight", type=float, default=1.0, help="multiplies the one-off rewards for the shot")
 p.add_argument("--swing-weight", type=float, default=0.0, help="reward for the kicking foot following the recorded swing")
+p.add_argument("--technique", type=float, default=0.0, help="weight of chest over the ball and standing foot beside it at contact")
 p.add_argument("--max-swing-gap", type=float, default=0.0, help="end the episode when that foot is this far (m) from it")
 p.add_argument("--must-hit", type=float, default=0.0, help="end the episode when the swing did not send the ball off this fast, m/s")
 p.add_argument("--settle", type=float, default=2.0, help="keep balancing this long (s) after the kick before the episode may end")
@@ -68,7 +69,7 @@ for item in a.set:
     weights[k] = float(v)
 env = FreeKickEnv(a.num_envs, dict(randomize=a.randomize, obs_noise=a.obs_noise, reward_weights=weights, style=a.style, flow=a.flow, runup=a.runup, full_share=a.full_share,
                                               style_weight=a.style_weight, max_drift=a.max_drift, swing_weight=a.swing_weight,
-                                              max_swing_gap=a.max_swing_gap, must_hit=a.must_hit, settle_s=a.settle, leg_free=a.leg_free, latest_start=a.latest_start,
+                                              max_swing_gap=a.max_swing_gap, must_hit=a.must_hit, technique=a.technique, settle_s=a.settle, leg_free=a.leg_free, latest_start=a.latest_start,
                                               **(dict(level_step=0.0) if a.fixed_level else {}),
                                               far_bias=a.far_bias, inswing_share=a.inswing),
                   dict(substeps=a.substeps, randomizable=a.randomize), kernels)

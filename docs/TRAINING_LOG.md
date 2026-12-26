@@ -250,3 +250,15 @@ What was learned:
 | Setup | Continued from `far` with rewards for goals that fly in, 80% of kicks from 5 to 11.5 m and 65% at a top corner |
 | Length | 6.2 min, 51,517 attempts, 14.1 M steps. Stopped by hand to fix the ground |
 | Starting point | Before this run almost all goals from 5 and 6 m flew in, 60 to 85% from 8 m, 0 to 15% from 11 m and none from further away (20 kicks per spot) |
+
+## Run 19: `fly`
+
+| | |
+|---|---|
+| Setup | Continued from `air` on ground that reaches under every run-up |
+| Length | 13.5 min, 129,050 attempts, 34.1 M steps. Stopped by hand to add the shooting technique |
+| Result | 89% goals in training. In the last batch 73% of all kicks were goals that flew in without a bounce, and the ball left at 13.7 m/s, up from about 12 |
+
+What was learned:
+
+- **Paying for power gave power.** With full reward up to 10 m/s instead of 5, the ball got about 1.7 m/s faster within 15 minutes.

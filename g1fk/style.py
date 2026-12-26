@@ -116,3 +116,34 @@ def swing_reward(s, ref, spot, dt):
     slip = (s["foot_vel"][:, 1] - turn(s["shot_yaw"], r["swing_vel"])).norm(dim=-1)
     place, speed = torch.exp(-(gap / SWING_POS) ** 2), torch.exp(-(slip / SWING_VEL) ** 2)
     return on * dt * (SWING_WEIGHTS[0] * place + SWING_WEIGHTS[1] * speed), on * gap
+
+
+# Shooting technique around contact. Skilled players lean back 13 degrees for low and 17 for high shots (Prassas et al. 1990);
+# the recording leans back 14 and falls further back right after it. The chest further over the ball is asked for here.
+LEAN_LOW, LEAN_HIGH, LEAN_SCALE = math.radians(-3), math.radians(-12), math.radians(9)  # towards the target, forward positive
+PLANT_BEHIND, PLANT_SCALE = 0.10, 0.07  # m, ankle of the standing foot behind the ball's centre: its toes level with the ball
+TECHNIQUE_AT = 0.08  # s before and after contact is due
+TECHNIQUE_WEIGHTS = (50.0, 20.0)  # lean and standing foot, per second
+
+
+def lean(quat, shot_yaw):
+    """Angle in rad by which the trunk leans towards the target, from the pelvis' orientation (the G1 can only turn its waist)."""
+    w, x, y, z = quat.unbind(-1)
+    ahead = 2 * (x * z + w * y) * shot_yaw.cos() + 2 * (y * z - w * x) * shot_yaw.sin()
+    return torch.atan2(ahead, 1 - 2 * (x * x + y * y))
+
+
+def plant_behind(foot_pos, spot, shot_yaw):
+    """How far the left ankle stands behind the ball's spot, along the shot, in m."""
+    d = spot[:, :2] - foot_pos[:, 0, :2]
+    return d[:, 0] * shot_yaw.cos() + d[:, 1] * shot_yaw.sin()
+
+
+def technique_reward(s, ref, spot, high, dt):
+    """Chest over the ball and the standing foot beside it while the ball is struck. high marks shots at a top corner."""
+    phase = ref.phase(s["time"], s["kick_time"], s["kicked"])
+    on = (phase.abs() <= TECHNIQUE_AT).float() * dt
+    want = torch.where(high, LEAN_HIGH, LEAN_LOW)
+    body = torch.exp(-((lean(s["base_quat"], s["shot_yaw"]) - want) / LEAN_SCALE) ** 2)
+    foot = torch.exp(-((plant_behind(s["foot_pos"], spot, s["shot_yaw"]) - PLANT_BEHIND) / PLANT_SCALE) ** 2)
+    return on * (TECHNIQUE_WEIGHTS[0] * body + TECHNIQUE_WEIGHTS[1] * foot)

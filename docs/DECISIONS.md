@@ -92,3 +92,8 @@ One line each: decision, then reason.
 - 65% of the kicks aim at a top corner (was half), up to 9 m away - from there the ball has to leave at 33 to 41 degrees at 11.8 m/s.
 - A bounce is an upward jump of the ball's vertical speed below 0.5 m, or a ball at ground height, between the kick and the goal line. Checked against the recorded paths of 32 shots.
 - The ground is now 80 x 80 m instead of 40 x 40 m - it ended 20 m from the goal, and the run-up for the longest kicks starts behind that, so the robot dropped into nothing. Genesis documents `plane_size` as the drawn size only, but feet find no ground beyond it.
+
+## Shooting technique
+- A reward for the chest over the ball and the standing foot beside it, within 0.08 s of contact (`--technique`) - asked for by the project's owner. The robot leaned back 21 degrees at contact and its standing ankle was 17 cm behind the ball. The recording it learned from leans back 14 degrees at that moment.
+- Wanted lean: 3 degrees back for low shots, 12 for top corners - skilled players lean back 13 degrees for low and 17 for high shots (Prassas et al. 1990, quoted in the review by Lees et al. 2010), and leaning back is said to cost ball speed (Orloff et al. 2008). A ball for the top corner has to rise, so there the chest cannot be fully over it.
+- Standing ankle 10 cm behind the ball's centre - that puts the toes about level with the ball. The research does not name a best distance, only "beside and behind", so this number is my choice.
