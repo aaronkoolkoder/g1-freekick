@@ -276,3 +276,15 @@ What was learned:
 
 - **Better technique went with more power, not less.** The ball leaves at 14.5 m/s, up from 14.2. It is 1.11 times as fast as the boot. The numbers are the same with 8 and 16 physics substeps, and no joint passes its top speed.
 - **From straight in front and far away it misses most.** From 18 m it scored 45 to 75% on one side and 95% on the other.
+
+## Run 21: `power`
+
+| | |
+|---|---|
+| Setup | Continued from `form`, 80% of the kicks from 5 to 16.5 m, sliding feet cost twice as much |
+| Length | 45.1 min, 440,901 attempts, 114.4 M steps. Stopped by itself after 45 min without progress |
+| Result | 84% goals over all distances and angles (1,120 kicks), 69% without a bounce, no falls. From 5 to 8 m 99 to 100%, but from 14 m only 81% (97% before) |
+
+What was learned:
+
+- **Exploration noise was the limit.** The small bonus for randomness had let it grow from 0.34 to 0.46. Sideways the shots followed the target almost exactly. In height they moved only half as far as the target did.

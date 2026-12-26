@@ -106,3 +106,7 @@ One line each: decision, then reason.
 ## More power, longer flights
 - 80% of the kicks now start from 5 to 16.5 m (was 11.5), and top corners are asked for as far as a ball at 12.5 m/s can lift (was 10.5) - the ball now leaves at 14.5 m/s, which carries about 16.5 m through the air.
 - Sliding feet cost about twice as much (`foot_slip` -3, was -1.6) - the standing foot still slid 5 cm before contact.
+
+## Precision
+- A last phase with little exploration noise (0.12 instead of 0.46), no bonus for it, and sensor errors of 0.005 instead of 0.02 - height was the weak part of the aim. The ball missed by 6 to 12 cm sideways but by 20 to 37 cm in height (up to 12 m), and an error of 1 cm in where the boot meets the ball turns the shot by about 5 degrees. Smaller sensor errors make the policy less ready for a real robot.
+- Top-corner targets are now at most 2.0 m high instead of 2.15 - at 2.15 m the scatter put many balls over the bar, so the policy aimed lower than asked. Goal rates measured before and after this change are not strictly comparable.
