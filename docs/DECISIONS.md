@@ -91,3 +91,4 @@ One line each: decision, then reason.
 - Full reward for speed up to 10 m/s along the ground (was 5), less only above 14 m/s (was 11.5) - the old values gave nothing for more power and punished it above 11.5 m/s.
 - 65% of the kicks aim at a top corner (was half), up to 9 m away - from there the ball has to leave at 33 to 41 degrees at 11.8 m/s.
 - A bounce is an upward jump of the ball's vertical speed below 0.5 m, or a ball at ground height, between the kick and the goal line. Checked against the recorded paths of 32 shots.
+- The ground is now 80 x 80 m instead of 40 x 40 m - it ended 20 m from the goal, and the run-up for the longest kicks starts behind that, so the robot dropped into nothing. Genesis documents `plane_size` as the drawn size only, but feet find no ground beyond it.

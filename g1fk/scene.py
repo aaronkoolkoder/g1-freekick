@@ -98,7 +98,8 @@ class KickScene:
         if visuals:
             from . import looks
         self.ground = add(
-            gs.morphs.Plane(contype=GROUND, conaffinity=GROUND, plane_size=(40.0, 40.0), tile_size=(2.0, 2.0)),
+            # Feet find no ground beyond plane_size, although Genesis documents it as the drawn size only.
+            gs.morphs.Plane(contype=GROUND, conaffinity=GROUND, plane_size=(80.0, 80.0), tile_size=(2.0, 2.0)),
             material=gs.materials.Rigid(friction=GROUND_FRICTION),
             surface=looks.floor_surface() if visuals else None,
         )

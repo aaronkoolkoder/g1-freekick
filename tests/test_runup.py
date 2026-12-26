@@ -154,3 +154,15 @@ def test_a_swing_that_misses_the_ball_ends_the_attempt(env):
             assert not done[N // 2 :].any()
     finally:
         env.cfg["must_hit"] = 0.0
+
+
+def test_there_is_ground_under_every_start(env):
+    """The run-up from the furthest spot starts more than 20 m from the goal, where the ground once ended."""
+    far = torch.stack((torch.full((env.num_envs,), env.cfg["dist_max"]), torch.linspace(-0.8, 0.8, env.num_envs)), -1)
+    env._reset(torch.arange(env.num_envs), spot=far)
+    env._refresh()
+    for _ in range(15):
+        env.k.step()
+    env._refresh()
+    print("feet at", [round(v, 2) for v in env.foot_pos[:, :, 2].min(-1).values.tolist()])
+    assert env.foot_pos[:, :, 2].min() > 0.0

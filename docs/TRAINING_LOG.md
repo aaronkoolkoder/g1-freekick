@@ -241,3 +241,12 @@ What was learned:
 
 - **Shots at the top corner stay too low.** They crossed the line at 1.3 m when aimed at 2.0 m. The kick has to get steeper, and the reward gave little reason for that.
 - **The reward asked for bouncing goals.** Beyond 9 m the targets were on the ground, and power above 5 m/s earned nothing.
+- **The robot fell off the edge of the ground.** A test over all distances found 100% falls straight on from 20 m and none from 30 degrees. The ground ended 20 m from the goal, right under the run-up. Runs 17 and 18 trained with this fault. Their long kicks near 20 m were lost, the rest is not affected.
+
+## Run 18: `air`
+
+| | |
+|---|---|
+| Setup | Continued from `far` with rewards for goals that fly in, 80% of kicks from 5 to 11.5 m and 65% at a top corner |
+| Length | 6.2 min, 51,517 attempts, 14.1 M steps. Stopped by hand to fix the ground |
+| Starting point | Before this run almost all goals from 5 and 6 m flew in, 60 to 85% from 8 m, 0 to 15% from 11 m and none from further away (20 kicks per spot) |
