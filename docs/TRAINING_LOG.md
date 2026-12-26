@@ -228,3 +228,16 @@ What was learned:
 - **It learned to kick harder by itself.** The ball went from about 10 to 11.8 m/s. The result is the same with 8 and 16 physics substeps (64.3% and 63.5% goals over the full range), so it is not a step-size error.
 - **The knee is now the limit.** It reaches 95% of its top speed (median), and in a quarter of the kicks a joint briefly goes past its top speed. All motors together peak at about 3 kW for a moment. The simulation has no battery limit, so whether the real robot can supply that is not known.
 - **Aim is the weak point at long range.** Goals from 16 m crossed the line 1.2 m from the target (median), against 0.1 m from 8 m.
+
+## Run 17: `far`
+
+| | |
+|---|---|
+| Setup | Continued from `real`, from 5 up to 20 m |
+| Length | 47.1 min, 489,195 attempts, 125.8 M steps. Stopped by hand to train goals without a bounce |
+| Result | 84% goals in training at the full range. After 40 minutes 34 of 36 recorded kicks were goals and none fell; from 18 m 4 of 6 |
+
+What was learned:
+
+- **Shots at the top corner stay too low.** They crossed the line at 1.3 m when aimed at 2.0 m. The kick has to get steeper, and the reward gave little reason for that.
+- **The reward asked for bouncing goals.** Beyond 9 m the targets were on the ground, and power above 5 m/s earned nothing.

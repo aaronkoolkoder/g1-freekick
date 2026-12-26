@@ -84,3 +84,10 @@ One line each: decision, then reason.
 - Beyond 9 m the aim points lie low - no shot this robot can take arrives high from there.
 - Sidespin fades on the ground by about 7 rad/s each second - it never faded before, because the solver's torsional friction hardly acts on a rolling ball. The rate rests on an assumed contact radius of 1.5 cm.
 - The shot prediction follows the simulator's rolling ball more closely - its curl on the ground was 0.6 times that of the simulator, which put long shots 26 cm off on average.
+
+## Goals without a bounce
+- A goal that never touches the ground earns 10 more, and a shot earns up to 10 for how close to the goal line it comes down - asked for by the project's owner: a bouncing ball gives the goalkeeper too much time.
+- 80% of the kicks now start from 5 to 11.5 m, 20% from further away - without a bounce a ball at 11.8 m/s gets at most 11.5 m far, at 12.5 m/s 12.7 m. A free kick from 20 m would have to leave at about 16 m/s to fly all the way.
+- Full reward for speed up to 10 m/s along the ground (was 5), less only above 14 m/s (was 11.5) - the old values gave nothing for more power and punished it above 11.5 m/s.
+- 65% of the kicks aim at a top corner (was half), up to 9 m away - from there the ball has to leave at 33 to 41 degrees at 11.8 m/s.
+- A bounce is an upward jump of the ball's vertical speed below 0.5 m, or a ball at ground height, between the kick and the goal line. Checked against the recorded paths of 32 shots.

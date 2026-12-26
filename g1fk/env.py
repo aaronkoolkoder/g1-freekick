@@ -34,6 +34,10 @@ DEFAULTS = dict(
     dist_max=20.0,  # a real free kick from just outside the penalty area; at 11.8 m/s the ball still rolls in from here
     angle_max=45.0,  # degrees
     extra_s=1.2,  # added to the episode for long shots; the clock the policy sees stays at 0
+    air_to=11.5,  # m, about as far as a ball at 11.8 m/s can fly in without touching the ground
+    long_share=0.2,  # share of kicks from further away than that
+    air=10.0,  # reward for a shot that carries to the goal line through the air, fading over 3 m short of it
+    air_goal=10.0,  # extra reward for a goal that did not touch the ground on its way
     far_bias=1.0,  # below 1: more long shots, where the ball has time to curl
     inswing_share=0.5,  # share aimed at the right post, where a right foot's inside curl brings the ball in
     level=0.0,  # curriculum level: 0 = close and centred, 1 = the full range
@@ -49,11 +53,11 @@ DEFAULTS = dict(
     yaw_noise=0.12,
     joint_noise=0.06,
     target_y=(2.5, 3.3),  # aim points sit near a post; the inside of the post is at 3.66 m
-    target_z=(0.15, 0.5),  # low aim points
+    target_z=(0.2, 0.7),  # low aim points
     top_z=2.15,  # centre of the ball for the top corners, 0.29 m under the bar
-    top_share=0.5,  # share of kicks aimed at a top corner
-    ground_from=9.0,  # m, from here on shots are asked to arrive along the ground
-    top_speed=8.7,  # m/s, a top corner is only asked for where a shot this fast can reach it
+    top_share=0.65,  # share of kicks aimed at a top corner
+    ground_from=11.5,  # m, from here on shots are asked to arrive along the ground
+    top_speed=10.5,  # m/s, a top corner is only asked for where a shot this fast can reach it
     top_promote_at=0.30,
     top_demote_at=0.10,
     loft=0.0,  # curriculum for the height of the top aim points
@@ -120,6 +124,8 @@ class FreeKickEnv:
         self.kick_step = torch.full((n,), 10**6, device=d)
         self.max_speed, self.cross_err, self.cross_yz = z(), z(), z(2)
         self.high = b()  # aiming at a top corner
+        self.bounced = b()  # the ball touched the ground between the kick and the goal line
+        self.short = z()  # m, how far in front of the goal line the shot comes down
         self.back = z()  # how far the right foot was drawn back behind the ball, m
         self.inner_side, self.inside, self.sidespin = z(3), z(), z()  # technique of the last kick
         self.prev_ball_vel, self.prev_ball_pos = z(3), z(3)
@@ -163,7 +169,11 @@ class FreeKickEnv:
             return
         if spot is None:
             near, far, ang = self.spot_range()
-            dist = near + (far - near) * torch.rand(n, device=self.device) ** c["far_bias"]
+            mid = min(far, c["air_to"])
+            dist = near + (mid - near) * torch.rand(n, device=self.device) ** c["far_bias"]
+            if far > mid:
+                long = torch.rand(n, device=self.device) < c["long_share"]
+                dist = torch.where(long, self._rand(n, mid, far), dist)
             spot = torch.stack((dist, self._rand(n, -ang, ang)), -1)
         if target is None:
             side = torch.where(torch.rand(n, device=self.device) < c["inswing_share"], -1.0, 1.0)
@@ -208,9 +218,9 @@ class FreeKickEnv:
             self._randomize(ids)
 
         for t in (self.actions, self.last_actions, self.last_dq, self.max_speed, self.cross_err, self.prev_ball_vel,
-                  self.episode_sums, self.cross_yz, self.inside, self.sidespin, self.back):
+                  self.episode_sums, self.cross_yz, self.inside, self.sidespin, self.back, self.short):
             t[ids] = 0.0
-        for t in (self.kicked, self.shot_done, self.resolved, self.goal, self.touched_body):
+        for t in (self.kicked, self.shot_done, self.resolved, self.goal, self.touched_body, self.bounced):
             t[ids] = False
         self.prev_ball_pos[ids] = ball
         self.kick_step[ids] = 10**6
@@ -322,6 +332,8 @@ class FreeKickEnv:
                 self.swing_sums += swing
                 if self.cfg["max_swing_gap"]:
                     strayed = strayed | (gap > self.cfg["max_swing_gap"])
+        carried = ev["shot"] * ev["ready"] * torch.exp(-(self.short / 3.0) ** 2) * (ev["shot_speed"] / 3.0).clamp(0.0, 1.0)
+        reward = reward + self.cfg["air"] * carried + self.cfg["air_goal"] * (ev["scored"] & ~self.bounced)
         self.episode_sums += terms
 
         timeout = self.episode_length_buf >= self.max_episode_length
@@ -383,9 +395,14 @@ class FreeKickEnv:
             v = self.ball_vel[ids]
             self.inside[ids] = (v[:, :2] * self.inner_side[ids, :2]).sum(-1) / v[:, :2].norm(dim=-1).clamp_min(0.1)
             self.sidespin[ids] = self.ball.get_ang()[ids, 2]  # positive bends the ball to the left
+            self.short[ids] = (-core.carry(self.ball_pos[ids], v, self.ball.get_ang()[ids])).clamp_min(0.0)
             aim_dy[ids] = torch.where(hit, (y - self.target[ids, 0]).abs(), 10.0)
             aim_dz[ids] = torch.where(hit, (z - self.target[ids, 1]).abs(), 10.0)
 
+        # On its way the ball's vertical speed only grows at a bounce; a rolling ball stays at the ground.
+        up_jump = (self.ball_vel[:, 2] - self.prev_ball_vel[:, 2] > 0.3) & (self.ball_pos[:, 2] < 0.5)
+        flying = self.kicked & (step - self.kick_step >= SHOT_DELAY) & (self.ball_pos[:, 0] < 0) & ~self.resolved
+        self.bounced |= flying & (up_jump | (self.ball_pos[:, 2] < BALL_RADIUS + 0.015))
         crossed = (self.prev_ball_pos[:, 0] < 0) & (self.ball_pos[:, 0] >= 0) & ~self.resolved
         frac = (-self.prev_ball_pos[:, 0] / (self.ball_pos[:, 0] - self.prev_ball_pos[:, 0]).clamp_min(1e-6))[:, None]
         at = (self.prev_ball_pos + frac * (self.ball_pos - self.prev_ball_pos))[:, 1:]
@@ -452,7 +469,7 @@ class FreeKickEnv:
                     "reward/track_swing": self.swing_sums[ids].mean(), "kick/length_s": self.episode_length_buf[ids].float().mean() * self.dt}
         ng = goal.sum().clamp_min(1)
         log |= {
-            "kick/goal_rate": goal.mean(), "kick/touch_rate": kicked.mean(),
+            "kick/goal_rate": goal.mean(), "kick/air_goal_rate": (goal * ~self.bounced[ids]).mean(), "kick/touch_rate": kicked.mean(),
             "kick/fall_rate": self.fell[ids].float().mean(), "kick/ball_speed": self.max_speed[ids].mean(),
             "kick/aim_error_m": (self.cross_err[ids] * goal).sum() / ng,
             "kick/inside": self.inside[ids].mean(), "kick/sidespin": self.sidespin[ids].mean(),

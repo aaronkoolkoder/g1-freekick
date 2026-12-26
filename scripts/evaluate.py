@@ -59,7 +59,8 @@ with torch.inference_mode():
             goal_up |= env.goal & ~before & ~fell
             fell |= env.fell
         rows.append(torch.stack((cell.float(), env.goal.float(), fell.float(), env.max_speed, env.cross_err,
-                                 env.kicked.float(), env.touched_body.float(), (env.goal & ~fell).float()), -1)[:m])
+                                 env.kicked.float(), env.touched_body.float(), (env.goal & ~fell).float(),
+                                 (env.goal & ~env.bounced).float()), -1)[:m])
         if env.k.blockers:
             w, g = env.k.wall, env.k.keeper
             none = torch.zeros_like(env.goal)
@@ -72,9 +73,10 @@ for i, (d, ang) in enumerate(cells):
     g = c[:, 1] > 0
     out.append(dict(distance=d, angle=ang, attempts=len(c), goal=c[:, 1].mean().item(), fall=c[:, 2].mean().item(),
                     ball_speed=c[:, 3].mean().item(), touch=c[:, 5].mean().item(), body_touch=c[:, 6].mean().item(),
-                    clean_goal=c[:, 7].mean().item(), target_error=c[g, 4].mean().item() if g.any() else None))
+                    clean_goal=c[:, 7].mean().item(), air_goal=c[:, 8].mean().item(), target_error=c[g, 4].mean().item() if g.any() else None))
 result = dict(policy=a.policy, randomize=a.randomize, attempts=len(r), goal=r[:, 1].mean().item(),
-              fall=r[:, 2].mean().item(), clean_goal=r[:, 7].mean().item(), cells=out)
+              fall=r[:, 2].mean().item(), clean_goal=r[:, 7].mean().item(),
+              air_goal=r[:, 8].mean().item(), cells=out)
 if extra:
     x, goal = torch.cat(extra), r[:, 1] > 0
     share = lambda m, of: dict(attempts=int(of.sum()), rate=(m & of).sum().item() / max(1, int(of.sum())))
@@ -87,10 +89,10 @@ json.dump(result, open(a.out, "w"), indent=1)
 print(f"{len(r)} attempts, goal {100 * result['goal']:.1f}%, fall {100 * result['fall']:.1f}%")
 for key, v in result.get("opponents", {}).items():
     print(f"  {key}: " + (f"{100 * v['rate']:.1f}% of {v['attempts']}" if isinstance(v, dict) else str(v)))
-for key in ("goal", "fall", "ball_speed", "target_error"):
+for key in ("goal", "air_goal", "fall", "ball_speed", "target_error"):
     print(key)
     print("  dist " + " ".join(f"{x:6.0f}" for x in a.angles))
     for d in a.distances:
         vals = [c[key] for c in out if c["distance"] == d]
-        k = 100 if key in ("goal", "fall") else 1
+        k = 100 if key in ("goal", "air_goal", "fall") else 1
         print(f"  {d:4.1f} " + " ".join("     -" if v is None else f"{k * v:6.{0 if k == 100 else 2}f}" for v in vals))

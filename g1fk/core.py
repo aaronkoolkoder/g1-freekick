@@ -43,8 +43,8 @@ NUM_DENSE = 16
 
 STAND_Z = 0.77
 FIRST_ARM = 13  # joints from here on are the arms
-SPEED_REF = 5.0  # m/s, shot speed that earns the full speed reward
-SPEED_SOFT_MAX = 11.5  # m/s, beyond this extra power loses reward: finesse, not force
+SPEED_REF = 10.0  # m/s along the ground towards the target, shot speed that earns the full speed reward
+SPEED_SOFT_MAX = 14.0  # m/s, beyond this extra power loses reward: finesse, not force
 INSIDE_FULL = 0.7  # cosine between shot direction and the inner side of the boot that counts as fully side-footed
 AIM_WIDE, AIM_TIGHT = 1.0, 0.25  # m, on the goal plane
 DAWDLE_AFTER = 1.6  # s allowed before the ball has to be kicked
@@ -89,6 +89,25 @@ def compute_obs(base_pos, base_quat, base_ang, q, dq, default_q, last_action, ba
         time_left.view(n, 1),
     ), dim=-1)
     return torch.cat((obs, kicked.view(n, 1).to(obs.dtype)), dim=-1).clamp(-10.0, 10.0)
+
+
+def carry(pos, vel, ang, air_over_mass=0.05304, radius=0.11, steps=16):
+    """The x at which each ball first comes down to the ground, with drag and curl, in a few midpoint steps."""
+    def acc(v):
+        speed = v.norm(dim=-1, keepdim=True)
+        cd = 0.2 + 0.25 / (1.0 + torch.exp(speed - 12.0))
+        lift = radius * (MAGNUS_MAX * speed / (radius * spin).clamp_min(1e-3)).clamp_max(1.0)
+        return air_over_mass * (lift * torch.cross(ang, v, dim=-1) - cd * speed * v) + down
+
+    spin = ang.norm(dim=-1, keepdim=True)
+    down = torch.tensor([0.0, 0.0, -GRAVITY], device=pos.device, dtype=pos.dtype)
+    rise = vel[:, 2:].clamp_min(0.0)
+    dt = (rise + (rise**2 + 2 * GRAVITY * (pos[:, 2:] - radius).clamp_min(0.0)).sqrt()) / GRAVITY / steps
+    for _ in range(steps):
+        mid = vel + 0.5 * dt * acc(vel)
+        pos, vel = pos + dt * mid, vel + dt * acc(mid)
+    # The estimate of the flight time left out drag and lift: follow the last velocity down to the ground.
+    return pos[:, 0] + vel[:, 0] * (pos[:, 2] - radius) / (-vel[:, 2]).clamp_min(0.5)
 
 
 def predict_crossing(pos, vel, ang, air_over_mass=0.05304, restitution=0.58, friction=0.6, roll_decel=0.81,

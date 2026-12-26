@@ -377,6 +377,30 @@ def test_flight_prediction_matches_the_simulator(env):
     assert dy[bounced].mean() < core.AIM_TIGHT
 
 
+def test_goals_through_the_air_are_told_from_bounced_ones(env):
+    from g1fk import core
+
+    robot_away(env)
+    env.ball.set_mass(torch.full((N,), 0.43), envs_idx=torch.arange(N))
+    g = torch.Generator().manual_seed(3)
+    speed, up = 9.0 + 4.0 * torch.rand(N, generator=g), 0.1 + 0.5 * torch.rand(N, generator=g)
+    vel = torch.stack((speed * up.cos(), torch.zeros(N), speed * up.sin(), torch.zeros(N), -20 * torch.rand(N, generator=g), torch.zeros(N)), -1)
+    pos = torch.tensor([[-7.5, 8.0, 0.11]]).repeat(N, 1)  # beside the goal, so that no post is in the way
+    put_ball(env, pos, vel)
+    env.kicked[:], env.kick_step[:] = True, env.episode_length_buf - 10
+    lands = core.carry(pos, vel[:, :3], vel[:, 3:])
+    path = coast(env, 150)
+    # The path itself: the last point before the first upward turn, or the ground.
+    vz = path[1:, :, 2] - path[:-1, :, 2]
+    first = torch.tensor([next(a for a in range(1, 150) if vz[a, i] > vz[a - 1, i] + 0.004) for i in range(N)])
+    x = path[first, torch.arange(N), 0]
+    short = lands < -0.4
+    print("land at", [round(v, 1) for v in lands.tolist()], "off by at most", round(float((lands - x)[short].abs().max()), 2))
+    assert (lands - x)[short].abs().max() < 0.35  # a control step is 0.2 m of flight
+    sure = lands.abs() > 0.4
+    assert env.bounced[sure].tolist() == short[sure].tolist() and short.sum() > 5 and (~short).sum() > 5
+
+
 def test_bounce_and_roll_like_a_football_on_turf(env):
     """FIFA turf tests: a 2 m drop rebounds 0.60-0.85 m, a ball leaving a 1 m ramp rolls 4-8 m."""
     robot_away(env)

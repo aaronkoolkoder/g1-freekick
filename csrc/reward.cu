@@ -44,7 +44,7 @@ __global__ void reward(RewardInputs s, int n, float dt, float* __restrict__ tota
     const bool shot = s.shot[i], scored = s.scored[i];
 
     const float v = s.shot_speed[i], struck = shot ? s.ready[i] * fminf(fmaxf(v / 3.0f, 0.0f), 1.0f) : 0.0f;
-    const float pace = fminf(fmaxf(v / 5.0f, 0.0f), 1.0f) * expf(-sq(fmaxf(v - 11.5f, 0.0f) / 1.5f));
+    const float pace = fminf(fmaxf(v / 10.0f, 0.0f), 1.0f) * expf(-sq(fmaxf(v - 14.0f, 0.0f) / 1.5f));
     const auto close = [](float e) { return 0.4f * expf(-sq(e)) + 0.6f * expf(-sq(e / 0.25f)); };
 
     const float t[kRewards] = {
