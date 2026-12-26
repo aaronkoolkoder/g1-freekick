@@ -41,6 +41,10 @@ obs = env.get_observations()
 with torch.inference_mode():
     for _ in range(env.lead + 100):
         obs = env.step(actor(obs))[0]
+k.on_substep = None
+with torch.inference_mode():  # shots from far away need longer to arrive
+    for _ in range(env.max_episode_length - env.lead - 101):
+        obs = env.step(actor(obs))[0]
 r = {n: torch.stack(v) for n, v in rec.items()}  # (time, env, ...)
 speed = r["bv"].norm(dim=-1)
 T = len(speed)
