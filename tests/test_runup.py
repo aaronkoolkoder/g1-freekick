@@ -1,0 +1,95 @@
+"""Run-up mode, on the CPU. Needs assets/motion/runup.npz (scripts/make_reference.py CLIP --runup 0.35)."""
+import os
+from pathlib import Path
+
+os.environ.pop("QD_PERFDISPATCH_FORCE", None)  # read at import; the forced solver exists on the GPU only
+
+import pytest
+import torch
+
+REF = Path(__file__).resolve().parent.parent / "assets/motion/runup.npz"
+pytestmark = pytest.mark.skipif(not REF.exists(), reason="reference motion not built")
+N = 24
+
+
+@pytest.fixture(scope="module")
+def env():
+    import genesis as gs
+
+    if not gs._initialized:
+        gs.init(backend=gs.cpu, precision="32", logging_level="error", seed=1)
+    from g1fk import core
+    from g1fk.env import FreeKickEnv
+
+    e = FreeKickEnv(N, dict(level=1.0, loft=1.0, style=str(REF), runup=True, stand_noise=0.0, joint_noise=0.0), {}, core)
+    e.auto_reset = False
+    return e
+
+
+def start(env, share):
+    env.cfg["full_share"] = share
+    env._reset(torch.arange(N, device=env.device))
+    env._refresh()
+
+
+def test_starts_on_the_path_with_the_velocity_of_the_reference(env):
+    start(env, 0.0)
+    pos, quat, q, vel, ang = env.base_pos.clone(), env.base_quat.clone(), env.q.clone(), env.base_vel.clone(), env.base_ang.clone()
+    assert len(env.episode_length_buf.unique()) > 5
+    assert env.episode_length_buf.max() < env.lead + 0.21 / env.dt  # at least latest_start before contact
+    from g1fk import style
+    ahead = style.start_state(env.style, env.style.t0 + env.episode_length_buf * env.dt + 0.02, env.ball_spot, env.shot_yaw)
+    assert ((ahead["pos"] - pos)[:, :2] / 0.02 - vel[:, :2]).norm(dim=-1).max() < 0.25
+    assert ((ahead["q"] - q) / 0.02 - env.dq).abs().max() < 2.5
+    # Angular velocity convention: integrating it for one step has to lead to the next orientation.
+    w, v = quat[:, :1], quat[:, 1:]
+    d = 0.5 * 0.02 * torch.cat((-(ang * v).sum(-1, keepdim=True), w * ang + torch.cross(ang, v, dim=-1)), -1)
+    nxt = quat + d
+    nxt = nxt / nxt.norm(dim=-1, keepdim=True)
+    assert (1 - (nxt * ahead["quat"]).sum(-1).abs()).max() < 2e-4
+    gap = (env.ball_pos - env.base_pos)[:, :2].norm(dim=-1)
+    assert 0.4 < gap.min() and gap.max() < 1.35
+
+
+def test_full_start_stands_behind_and_left_of_the_ball(env):
+    start(env, 1.0)
+    assert env.full.all() and (env.episode_length_buf == 0).all()
+    line = torch.stack((env.shot_yaw.cos(), env.shot_yaw.sin()), -1)
+    off = (env.base_pos - env.ball_pos)[:, :2]
+    along, left = (off * line).sum(-1), off[:, 1] * line[:, 0] - off[:, 0] * line[:, 1]
+    assert torch.allclose(along, torch.full_like(along, -1.12), atol=0.03) and torch.allclose(left, torch.full_like(left, 0.51), atol=0.03)
+    assert env.base_vel.norm(dim=-1).max() < 0.1
+
+
+def test_on_reference_earns_full_style_and_standing_still_does_not(env):
+    start(env, 0.0)
+    from g1fk import core, style
+    g = torch.zeros(N, 3); g[:, 2] = -1
+    s = dict(q=env.q, base_pos=env.base_pos, base_quat=env.base_quat, gravity=core.rotate_inverse(env.base_quat, g),
+             foot_pos=env.foot_pos, shot_yaw=env.shot_yaw, time=(env.episode_length_buf - env.lead) * env.dt,
+             kick_time=torch.full((N,), 1e4), kicked=env.kicked)
+    terms = style.tracking_rewards(s, env.style, env.style_weights, 1.0)[1]
+    assert (terms / env.style_weights).min() > 0.97
+    assert style.path_reward(s, env.style, env.ball_spot, 1.0)[0].min() > 0.97 * style.PATH_WEIGHT
+    late = dict(s, time=torch.full((N,), style.CONTACT_AT))  # still far away when the kick is due
+    start(env, 1.0)
+    late["base_pos"] = env.base_pos
+    assert style.path_reward(late, env.style, env.ball_spot, 1.0)[0].max() < 0.01
+
+
+def test_backswing_needs_a_planted_foot_and_early_kicks_earn_nothing(env):
+    start(env, 1.0)
+    for _ in range(3):
+        env.step(torch.zeros(N, env.num_actions))
+    assert (env.back <= 0.41).all()  # standing 1.2 m behind the ball is no back-swing
+    env.kicked[:], env.kick_step[:] = True, env.lead + 5  # 0.46 s before the reference meets the ball
+    assert env._events()["ready"].max() == 0
+    env.kick_step[:] = env.lead + 28
+    assert env._events()["ready"].min() > 0.85
+
+
+def test_episode_clock(env):
+    start(env, 1.0)
+    obs = env.get_observations()["policy"]
+    assert env.lead == 82 and env.max_episode_length == 282
+    assert torch.allclose(obs[:, 88], torch.full((N,), 1 + 82 / 200))  # time left on the clock of the standing kick

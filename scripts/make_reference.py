@@ -238,6 +238,59 @@ def build(path, fps=None, foot=None, contact_s=None, before=0.6, after=1.2, blen
     return {k_: np.asarray(v_, np.float32) for k_, v_ in out.items()}, report
 
 
+SOLE = np.array([[x, y, -0.035] for x in (-0.05, 0.12) for y in (-0.03, 0.03)])  # lowest points of a foot, ankle frame
+
+
+def lowest_sole(c):
+    """Height of the lowest sole point in every frame."""
+    import mujoco
+    feet(c)  # loads the model
+    m, d = _model, mujoco.MjData(_model)
+    adr, root = [m.joint(n).qposadr[0] for n in NAMES], m.joint("floating_base_joint").qposadr[0]
+    ids = [m.body(f"{s}_ankle_roll_link").id for s in ("left", "right")]
+    out = np.zeros(len(c))
+    for k in range(len(c)):
+        d.qpos[root:root + 3], d.qpos[root + 3:root + 7], d.qpos[adr] = c.pos[k], c.quat[k], c.q[k]
+        mujoco.mj_kinematics(m, d)
+        out[k] = min((d.xpos[i] + SOLE @ d.xmat[i].reshape(3, 3).T)[:, 2].min() for i in ids)
+    return out
+
+
+def build_runup(path, before=2.2, after=1.2, approach=0.35, reach=0.165, blend=0.3):
+    """Reference that includes the steps to the ball, with everything needed to start an episode in the middle of it.
+
+    The recorded run-up is straight. Turning the whole motion by `approach` rad to the right of the shot gives the
+    slanted run-up of a right-footed finesse shot, opens the boot by the same angle and slides no foot. Positions are
+    relative to the ball in the shot frame (x towards the target, y to the left); `reach` is the distance from the right
+    ankle to the centre of the ball at contact. Pelvis height is corrected so that the lower foot is always on the
+    ground: the capture drifts upwards by about 5 cm.
+    """
+    ref, report = build(path, before=before, after=after, blend=blend, stand_yaw=-0.17)
+    c = resample(load(path))
+    k = round(report["contact_s"] / DT)
+    idx = np.clip(np.arange(k - round(before / DT), k + round(after / DT) + 1), 0, len(c) - 1)
+    f = feet(c)
+    v = np.gradient(f[:, 1], DT, axis=0)[k, :2]
+    turn = lambda a: np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+    path_xy = (c.pos[idx, :2] - f[k, 1, :2]) @ turn(-np.arctan2(v[1], v[0]) - approach).T - [reach, 0.0]
+    # Full orientation from the tilt and heading that build() blended.
+    g, yaw = ref["gravity"].astype(float), ref["yaw"].astype(float) - approach
+    roll, pitch = np.arctan2(-g[:, 1], -g[:, 2]), np.arctan2(g[:, 0], np.hypot(g[:, 1], g[:, 2]))
+    axis = lambda a, i: np.stack([np.cos(a / 2)] + [np.sin(a / 2) * (j == i) for j in range(3)], -1)
+    quat = qmul(qmul(yaw_quat(yaw), axis(pitch, 1)), axis(roll, 0))
+    clip = Clip(1 / DT, np.zeros((len(idx), 3)), quat, ref["q"].astype(float))
+    height = -lowest_sole(clip)
+    height = np.convolve(np.pad(height, 2, "edge"), np.ones(5) / 5, "valid")
+    pos = np.column_stack((path_xy, height))
+    dq = np.gradient(ref["q"].astype(float), DT, axis=0)
+    step = qmul(quat[2:], quat[:-2] * [1, -1, -1, -1])
+    step *= np.sign(step[:, :1])
+    ang = np.pad(2 * step[:, 1:] / (2 * DT), ((1, 1), (0, 0)), "edge")  # world frame
+    out = dict(ref, yaw=yaw, path=pos, quat=quat, dq=dq, vel=np.gradient(pos, DT, axis=0), ang=ang)
+    report.update(approach=approach, start=pos[0], height=(height.min(), height.max()), top_speed=np.hypot(*out["vel"][:, :2].T).max())
+    return {k_: np.asarray(v_, np.float32) for k_, v_ in out.items()}, report
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("clip")
@@ -245,9 +298,13 @@ if __name__ == "__main__":
     p.add_argument("--foot", choices=("left", "right"))
     p.add_argument("--contact", type=float, help="contact time in s, default: fastest foot")
     p.add_argument("--slowdown", type=float)
+    p.add_argument("--runup", type=float, metavar="ANGLE", help="include the steps to the ball, approaching at this angle, rad")
     p.add_argument("--out", default="assets/motion/reference.npz")
     a = p.parse_args()
-    ref, report = build(a.clip, a.fps, a.foot, a.contact, slowdown=a.slowdown)
+    if a.runup is None:
+        ref, report = build(a.clip, a.fps, a.foot, a.contact, slowdown=a.slowdown)
+    else:
+        ref, report = build_runup(a.clip, approach=a.runup)
     for name, value in report.items():
         print(f"{name:18s} {value}")
     np.savez(a.out, **ref)

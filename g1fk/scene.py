@@ -13,7 +13,11 @@ BALL_MASS = 0.43
 BALL_FRICTION = 0.6  # with the grass and the boot; a pair of geoms gets the larger of its two values
 GROUND_FRICTION = 1.0  # under the feet
 ROLLING_FRICTION = 0.0187  # m, rolls 7.3 m in FIFA's ramp test (4-8 m allowed)
-BALL_CONTACT = (0.05, 0.18)  # time constant and damping ratio, 2 m drop rebounds 0.77 m (scripts/calibrate_ball.py)
+# Time constant and damping ratio of the ball against ground, boot and posts: a 2 m drop rebounds 0.76 m on average and a
+# contact lasts about 10 ms, close to the 9 ms in high-speed footage of kicks. Needs at least 8 physics substeps: with 4 the ball
+# gains energy, with 8 single bounces scatter between 0.63 and 1.0 m with the moment of impact, with 16 between 0.69 and 0.86 m.
+BALL_CONTACT = (0.023, 0.16)
+FULL_TORQUE_UNTIL = 0.5  # share of a motor's top speed up to which it gives full torque; from there it falls to zero at top speed
 MAGNUS_MAX = 0.35  # cap on the lift coefficient; below it the coefficient equals the spin ratio r w / v
 BALL_AIR = 0.5 * 1.2 * np.pi * BALL_RADIUS**2  # 0.5 rho A, so drag = BALL_AIR Cd v^2
 GOAL_WIDTH = 2.6  # inside of the posts
@@ -46,6 +50,10 @@ _ARM = {
     "elbow": (0.6, 40.0, 1.5, 25.0, 37.0),
     "wrist_roll": (0.0, 20.0, 1.0, 25.0, 37.0),
 }
+# Inertia of the spinning rotor seen at the joint, kg m^2, by motor type.
+ROTOR = {"knee": 0.0251, "hip_roll": 0.0251, "hip_pitch": 0.0102, "hip_yaw": 0.0102, "waist_yaw": 0.0102,
+         "ankle_pitch": 0.0072, "ankle_roll": 0.0072}
+ROTOR_ARM = 0.0036
 JOINTS = {}
 for _side, _sign in (("left", 1.0), ("right", -1.0)):
     for _n, (_q, *_r) in _LEG.items():
@@ -61,11 +69,13 @@ STAND_HEIGHT = 0.785
 class KickScene:
     """The goal line is the plane x = 0, the goal is centred on y = 0 and shots travel towards +x."""
 
-    def __init__(self, n_envs, substeps=4, rolling_friction=True, randomizable=True, solver_iterations=10,
+    def __init__(self, n_envs, substeps=8, rolling_friction=True, randomizable=True, solver_iterations=10,
                  cameras=None, visuals=False, rendered_envs=(0,), split_substeps=False, net=False, rigid=None, wall=0, keeper=None, env_spacing=(0.0, 0.0)):
         self.n_envs = n_envs
-        # With split_substeps every physics substep is its own scene step, so its state can be recorded.
-        self.inner = substeps if split_substeps else 1
+        # The motor limits are updated before every scene step: after every second physics substep, or after each one with
+        # split_substeps, which also lets the state be recorded that often.
+        self.inner = substeps if split_substeps else max(1, substeps // 2)
+        self.goal_q = None
         self.on_substep = None
         self.scene = gs.Scene(
             sim_options=gs.options.SimOptions(dt=CONTROL_DT / self.inner, substeps=substeps // self.inner),
@@ -140,8 +150,12 @@ class KickScene:
         for b in self.blockers:
             b.build(self)
 
-        for entity in (self.ball, self.ball_ground, *self.goal):
-            for geom in entity.geoms:
+        # Genesis averages the settings of the two sides. The boot's capsules only ever meet the ball and the other leg; the feet
+        # stand on separate points, so they stay firm.
+        boot = [g for g in self.robot.get_link("right_ankle_roll_link").geoms if g.contype != GROUND]
+        assert len(boot) == 3
+        for geoms in (self.ball.geoms, self.ball_ground.geoms, *(g.geoms for g in self.goal), boot):
+            for geom in geoms:
                 p = geom.get_sol_params().clone()
                 p[..., 0], p[..., 1] = BALL_CONTACT
                 geom.set_sol_params(p)
@@ -163,9 +177,25 @@ class KickScene:
         self.motor_idx = [r.get_joint(n).dofs_idx_local[0] for n in JOINT_NAMES]
         table = torch.tensor([JOINTS[n] for n in JOINT_NAMES], device=dev, dtype=gs.tc_float)
         self.default_q, self.kp, self.kd, self.torque_limit, self.speed_limit = table.T.contiguous()
+        rotor = [ROTOR.get(n.removesuffix("_joint").split("_", 1)[1] if n[:4] in ("left", "righ") else n.removesuffix("_joint"), ROTOR_ARM)
+                 for n in JOINT_NAMES]
+        r.set_dofs_armature(torch.tensor(rotor, device=dev, dtype=gs.tc_float), self.motor_idx)
         r.set_dofs_kp(self.kp, self.motor_idx)
         r.set_dofs_kv(self.kd, self.motor_idx)
         r.set_dofs_force_range(-self.torque_limit, self.torque_limit, self.motor_idx)
+
+    def drive(self, goal_q):
+        """Joint targets for the next control step."""
+        self.goal_q = goal_q
+
+    def _motors(self):
+        """PD torque within what a motor can give at its present speed, sent as the position target that yields it."""
+        q, dq = self.robot.get_dofs_position(self.motor_idx), self.robot.get_dofs_velocity(self.motor_idx)
+        share, fall = dq / self.speed_limit, 1.0 - FULL_TORQUE_UNTIL
+        high = self.torque_limit * ((1.0 - share) / fall).clamp(-1.0, 1.0)  # negative above top speed: the motor brakes
+        low = -self.torque_limit * ((1.0 + share) / fall).clamp(-1.0, 1.0)
+        torque = torch.maximum(torch.minimum(self.kp * (self.goal_q - q) - self.kd * dq, high), low)
+        self.robot.control_dofs_position(q + (torque + self.kd * dq) / self.kp, self.motor_idx)
 
     def step(self):
         """One control step, with air drag and spin-induced curl on the ball held constant over the substeps."""
@@ -180,6 +210,8 @@ class KickScene:
         for _ in range(self.inner):
             for b in self.blockers:
                 b.before_substep()
+            if self.goal_q is not None:
+                self._motors()
             self.scene.sim.rigid_solver.apply_links_external_wrench(force[:, None], links_idx=[self.ball.base_link_idx])
             self.scene.step()
             if self.on_substep:

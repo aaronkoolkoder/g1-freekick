@@ -63,3 +63,13 @@ One line each: decision, then reason.
 - Two one-off rewards per kick, for a forward swing that never slows down before contact and for a leg that carries on 45 cm past the ball - after run 10 the foot hesitated on the way to the ball (2.6, then 1.0, then 5.4 m/s) and stopped 0.1 s after contact. They are paid once per kick, so swinging twice or holding the leg out earns nothing more.
 - A third one-off reward, for where the kicking foot comes to rest after the kick, full at 20 cm past the ball's first position - slow-motion footage of a Messi free kick (Barcelona v Atletico) shows one sweep from the raised heel to the ball, a short low follow-through across the body, and the foot set down in front. The robot was only paid for feet close together afterwards, which made pulling the leg back the easy answer. The footage was only watched, nothing from it is used as training data.
 - Not copied from the footage: the strong lean away from the ball - the reward does not ask for it, and it is unknown whether the G1 can hold it.
+
+## Realistic kicks and motors
+- The contact between boot and ball now lasts about 10 ms instead of 50 - high-speed footage of kicks shows 8 to 10 ms (Nunome et al., https://ojs.ub.uni-konstanz.de/cpa/article/view/5153/4730). With the soft contact the foot carried the ball: it left at 1.66 times the speed of the boot, now at 1.15 times (scripts/check_physics.py).
+- 8 physics substeps instead of 4 - a contact this short gains energy at 4. At 16 the same policy gives nearly the same result (48% against 51% goals), so 8 is fine enough.
+- Motors lose torque above half of their top speed and give none at top speed - before, only the torque was capped, and the knee swung at 160% of its top speed. Where the fall begins is an assumption, not a measured motor curve.
+- Rotor inertia per motor type instead of 0.01 for every joint - 0.025 for knee and hip roll, 0.010 for the other hip joints and the waist, 0.007 for the ankles, 0.004 for the arms. Values as used in published G1 tracking work, not checked against a motor.
+- **All results up to run 12 belong to the old, too generous physics.** The policy of run 12 drops from about 99% to about 50% goals with the corrected physics. It is not the final policy.
+
+## A natural kick
+- Learn the recorded human run-up and kick first, and only then to score - in run 11 both were learned at once and the result was neither a good kick nor a natural one. The likely reason is that a shot was worth far more than the movement.

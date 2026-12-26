@@ -7,6 +7,8 @@ TRACKING = {"track_joints": 2.0, "track_feet": 1.5, "track_tilt": 0.5, "track_he
 JOINT_SCALE, FOOT_SCALE, TILT_SCALE, YAW_SCALE = 0.35, 0.15, 0.25, 0.4  # rad, m, unit vector, rad
 WAIT = 1.6  # s, latest time of the kick that still earns style
 FOLLOW = 0.9  # s after contact in which the follow-through replaces the "feet together" rewards
+CONTACT_AT = 0.56  # s on the episode clock at which the reference meets the ball
+PATH_WEIGHT, PATH_SCALE = 2.0, 0.20  # run-up only: pelvis on the recorded path to the ball, per second and m
 AIM_FREE = 0.10  # s around contact in which the kicking leg is mostly free, so that aiming wins over style
 RIGHT_LEG = slice(6, 12)
 STYLE = [1.0] * 12 + [1.5] + [0.6] * 10  # legs, waist, arms
@@ -19,10 +21,10 @@ def rotate_inverse(q, v):
 
 
 class Reference:
-    def __init__(self, data, device="cpu", contact_at=0.56):
+    def __init__(self, data, device="cpu", contact_at=CONTACT_AT):
         self.t0, self.contact_at = float(data["t"][0]), contact_at
         self.dt = float(data["t"][1] - data["t"][0])
-        self.data = {k: torch.as_tensor(data[k], dtype=torch.float32, device=device) for k in ("q", "gravity", "yaw", "feet")}
+        self.data = {k: torch.as_tensor(data[k], dtype=torch.float32, device=device) for k in ("q", "gravity", "yaw", "feet", "path", "quat", "dq", "vel", "ang") if k in data}
         self.n = len(data["t"])
 
     def phase(self, time, kick_time, kicked):
@@ -62,3 +64,30 @@ def tracking_rewards(s, ref, weights, dt):
     # The reference ends in the standing pose, which stays the goal. Waiting forever instead of kicking earns nothing.
     terms = terms * (s["kicked"] | (s["time"] < WAIT))[:, None]
     return terms.sum(-1), terms
+
+
+def turn(yaw, v):
+    """Rotate world vectors (N, 3) about the vertical axis."""
+    c, s = yaw.cos(), yaw.sin()
+    return torch.stack((c * v[:, 0] - s * v[:, 1], s * v[:, 0] + c * v[:, 1], v[:, 2]), -1)
+
+
+def start_state(ref, phase, spot, shot_yaw):
+    """World pose and velocity of the reference at `phase`, for a ball at spot (N, 3) shot in direction shot_yaw."""
+    r = ref.at(phase)
+    half = torch.stack(((shot_yaw / 2).cos(), 0 * shot_yaw, 0 * shot_yaw, (shot_yaw / 2).sin()), -1)
+    pos = turn(shot_yaw, r["path"])
+    pos[:, :2] += spot[:, :2]
+    q = r["quat"] / r["quat"].norm(dim=-1, keepdim=True)
+    w, z = half[:, :1], half[:, 3:]
+    quat = torch.cat((w * q[:, :1] - z * q[:, 3:], w * q[:, 1:2] - z * q[:, 2:3], w * q[:, 2:3] + z * q[:, 1:2],
+                      w * q[:, 3:] + z * q[:, :1]), -1)
+    return dict(pos=pos, quat=quat, q=r["q"], dq=r["dq"], vel=turn(shot_yaw, r["vel"]), ang=turn(shot_yaw, r["ang"]))
+
+
+def path_reward(s, ref, spot, dt):
+    """Pelvis close to the recorded path, on the same clock as tracking_rewards. spot is where the ball lay. Returns (reward, distance in m)."""
+    phase = ref.phase(s["time"], s["kick_time"], s["kicked"])
+    want = turn(s["shot_yaw"], ref.at(phase)["path"])[:, :2] + spot[:, :2]
+    err = ((s["base_pos"][:, :2] - want) ** 2).sum(-1)
+    return PATH_WEIGHT * dt * torch.exp(-err / PATH_SCALE**2) * (s["kicked"] | (s["time"] < WAIT)), err.sqrt()

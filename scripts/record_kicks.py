@@ -5,6 +5,7 @@
 The goal net is only a recording aid: it brakes a ball that has already crossed the line, so it cannot change a result.
 """
 import argparse
+import itertools
 import math
 from pathlib import Path
 
@@ -58,6 +59,7 @@ if __name__ == "__main__":
     p.add_argument("--seed", type=int, default=7)
     p.add_argument("--close", action="store_true", help="only an easy 2.3 m shot, to look at early policies")
     p.add_argument("--loft", type=float, help="height curriculum for the aim points, default: what the policy reached")
+    p.add_argument("--runup", metavar="REFERENCE", help="for policies trained with a run-up: the reference made with make_reference.py --runup")
     p.add_argument("--wall", type=int, default=0, metavar="PLAYERS", help="defensive wall on the near-post side")
     p.add_argument("--keeper", metavar="LEVEL", help="scripted goalkeeper: easy, medium, hard or DELAY,SPEED")
     p.add_argument("--top-z", type=float, default=1.35, help="aimed height for the top_corner position")
@@ -73,7 +75,7 @@ if __name__ == "__main__":
     if a.wall or a.keeper:
         from g1fk.blockers import keeper_level
         scene |= dict(wall=a.wall, keeper=keeper_level(a.keeper))
-    env = FreeKickEnv(n, dict(level=1.0), scene, fast_ops)
+    env = FreeKickEnv(n, dict(level=1.0, style=a.runup, runup=bool(a.runup), full_share=1.0), scene, fast_ops)
     env.auto_reset = False
     actor = load_actor(a.policy, env)
     saved = torch.load(a.policy, map_location="cpu", weights_only=False).get("infos") or {}
@@ -92,12 +94,15 @@ if __name__ == "__main__":
     # Brake before each substep: changing the state after one would clear the motor torques the rewards read.
     net, advance = Net(env), env.k.scene.step
     env.k.scene.step = lambda: (net(), advance())
+    count = itertools.count(1)  # keep every second of the 2.5 ms substeps
+    every = lambda save: (lambda: next(count) % 2 or save())
     env.k.on_substep = lambda: (robot.append(env.robot.get_qpos().cpu()), ball.append(env.ball.get_qpos().cpu()))
     more, moves = {}, []
     if env.k.blockers:
         poses = lambda: torch.cat([b.poses for b in env.k.blockers], 1).cpu()
         moves, record = [poses()], env.k.on_substep
         env.k.on_substep = lambda: (record(), moves.append(poses()))
+    env.k.on_substep = every(env.k.on_substep)
     fell_at = torch.full((n,), 10**6, device=gs.device)
     obs = env.get_observations()
     with torch.inference_mode():

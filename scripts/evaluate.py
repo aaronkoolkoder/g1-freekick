@@ -20,6 +20,7 @@ p.add_argument("--num-envs", type=int, default=4096)
 p.add_argument("--distances", type=float, nargs="*", default=[2, 3, 4, 5, 6, 7, 8])
 p.add_argument("--angles", type=float, nargs="*", default=[-60, -40, -20, 0, 20, 40, 60])
 p.add_argument("--randomize", action="store_true", help="random physics, control delay and sensor noise, as in training")
+p.add_argument("--runup", metavar="REFERENCE", help="for policies trained with a run-up: the reference made with make_reference.py --runup")
 p.add_argument("--wall", type=int, default=0, metavar="PLAYERS", help="defensive wall on the near-post side")
 p.add_argument("--keeper", metavar="LEVEL", help="scripted goalkeeper: easy, medium, hard or DELAY,SPEED")
 p.add_argument("--seed", type=int, default=123)
@@ -34,7 +35,7 @@ if a.wall or a.keeper:
     from g1fk.blockers import keeper_level
     # Opponents move and are checked every physics substep (5 ms).
     scene |= dict(wall=a.wall, keeper=keeper_level(a.keeper), split_substeps=True)
-env = FreeKickEnv(a.num_envs, dict(randomize=a.randomize, level=1.0, loft=1.0, obs_noise=0.02 if a.randomize else 0.0), scene, fast_ops)
+env = FreeKickEnv(a.num_envs, dict(style=a.runup, runup=bool(a.runup), full_share=1.0, randomize=a.randomize, level=1.0, loft=1.0, obs_noise=0.02 if a.randomize else 0.0), scene, fast_ops)
 env.auto_reset = False
 actor = load_actor(a.policy, env)
 cells = [(d, ang) for d in a.distances for ang in a.angles]

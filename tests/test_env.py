@@ -259,10 +259,14 @@ def test_boot_and_ground_friction(env):
     assert env.cfg["randomize"]
     seen = {}
     put_ball(env, *towards_right_foot(env))
-    for _ in range(8):
-        env.step(torch.zeros(N, env.num_actions))
+    def look():  # a contact with the ball is shorter than a control step
         for pair, found in contact_frictions(env).items():
             seen.setdefault(pair, []).extend(found)
+
+    env.k.on_substep = look
+    for _ in range(8):
+        env.step(torch.zeros(N, env.num_actions))
+    env.k.on_substep = None
     print({p: (len(f), round(min(m for _, m in f), 3), round(max(m for _, m in f), 3)) for p, f in seen.items()})
     robots = lambda pair: {i for i, _ in seen[pair]}
     assert len(robots(("ball", "foot"))) > 0.9 * N and len(robots(("foot", "ground"))) == N
@@ -277,9 +281,10 @@ def test_boot_and_ground_friction(env):
 def test_feet_and_ball_have_their_own_ground(env):
     seen = set()
     put_ball(env, *towards_right_foot(env))
+    env.k.on_substep = lambda: seen.update(contact_frictions(env))
     for _ in range(8):
         env.step(torch.zeros(N, env.num_actions))
-        seen |= set(contact_frictions(env))
+    env.k.on_substep = None
     assert ("foot", "ground") in seen and ("ball", "grass") in seen
     assert ("foot", "grass") not in seen and ("ball", "ground") not in seen
 
@@ -373,14 +378,60 @@ def test_bounce_and_roll_like_a_football_on_turf(env):
     v0 = math.sqrt(2 * 9.81 / (5 / 3))  # a hollow ball after rolling down 1 m
     pos = torch.tensor([[-10.0, 8.0, R]]).repeat(N, 1)
     vel = torch.zeros(N, 6)
-    pos[drop, 2] += 2.0
+    pos[drop, 2] += torch.linspace(1.9, 2.1, int(drop.sum()))
     vel[~drop, 0], vel[~drop, 4] = v0, v0 / R
     put_ball(env, pos, vel)
     path = coast(env, 400)
     z = path[:, drop, 2] - R
-    low = int((z[1:, 0] > z[:-1, 0]).float().argmax())
-    rebound, rolled = z[low:].max(0).values, path[-1, ~drop, 0] + 10.0
+    low = (z[1:] > z[:-1]).float().argmax(0)
+    rebound = torch.stack([z[i:, j].max() for j, i in enumerate(low.tolist())])
+    rolled = path[-1, ~drop, 0] + 10.0
     print(f"rebound {rebound.mean():.2f} m, roll {rolled.mean():.2f} m, end speed {env.ball_vel[~drop].norm(dim=-1).max():.3f}")
-    assert ((rebound > 0.60) & (rebound < 0.85)).all()
+    assert 0.60 < rebound.mean() < 0.85  # single bounces scatter with the moment of impact at this step size
+    assert ((rebound > 0.5) & (rebound < 1.1)).all()
     assert ((rolled > 4.0) & (rolled < 8.0)).all()
     assert env.ball_vel[~drop].norm(dim=-1).max() < 0.05  # it has stopped
+
+
+def test_a_kick_is_a_short_strike(env):
+    """High-speed footage shows 8-10 ms of contact. A soft contact lets the foot carry the ball and add far too much speed."""
+    put_ball(env, *towards_right_foot(env))
+    touching = []
+    env.k.on_substep = lambda: touching.append({i for i, _ in contact_frictions(env).get(("ball", "foot"), [])})
+    for _ in range(12):
+        env.step(torch.zeros(N, env.num_actions))
+    env.k.on_substep = None
+    step_ms = 1000 * env.dt / env.k.inner
+    runs = []
+    for i in range(N):
+        n = 0
+        for t in touching + [set()]:
+            if i in t:
+                n += 1
+            elif n:
+                runs.append(n * step_ms)
+                break
+    print("first contacts, ms:", sorted(runs))
+    assert len(runs) > N / 2 and sum(runs) / len(runs) < 16
+
+
+def test_motors_weaken_with_speed(env):
+    k = env.k
+    env.reset()
+    k.goal_q = env.q + 100.0  # as hard as they can
+    sent = {}
+    real = k.robot.control_dofs_position
+    k.robot.control_dofs_position = lambda target, idx: sent.update(target=target)
+    try:
+        for share, want in ((0.0, 1.0), (0.4, 1.0), (0.75, 0.5), (1.0, 0.0), (1.25, -0.5)):
+            v = torch.zeros(N, k.robot.n_dofs)
+            v[:, k.motor_idx] = share * k.speed_limit
+            k.robot.set_dofs_velocity(v)
+            k._motors()
+            dq, q = k.robot.get_dofs_velocity(k.motor_idx), k.robot.get_dofs_position(k.motor_idx)
+            torque = k.kp * (sent["target"] - q) - k.kd * dq
+            assert torch.allclose(torque / k.torque_limit, torch.full_like(torque, want), atol=2e-2), share
+    finally:
+        k.robot.control_dofs_position = real
+        k.goal_q = None
+        env.reset()
