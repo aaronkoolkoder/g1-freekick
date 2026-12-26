@@ -16,7 +16,7 @@ RISE_FULL = 0.5  # m/s upwards, about the 3 to 4 cm players rise during the swin
 CARRY_FULL = 1.2  # m/s, pelvis towards the target at contact
 WEIGHTS = (12.0, 4.0, 4.0)  # foot, rise, carry
 
-STRIKE_MID, STRIKE_HALF = 0.03, 0.16  # s after contact, half width of the time in which the recording does not count
+STRIKE_MID, STRIKE_HALF = -0.07, 0.25  # s after contact, half width of the time in which the recording does not count: backswing to follow-through
 FLAT_SCALE = 0.5  # m
 
 

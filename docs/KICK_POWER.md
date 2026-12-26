@@ -54,7 +54,7 @@ Medians of 512 kicks in the simulator:
 ## What was changed
 
 - Full pay for ball speed now at 18 m/s, falling only above 24 m/s.
-- Around the strike (about 0.15 s before to 0.2 s after contact) copying the recording counts for only 20%, so the leg may swing harder. Run-up and landing still follow it.
+- From the backswing to the follow-through (about 0.3 s before to 0.15 s after contact) copying the recording counts for only 20%, so the leg may swing harder. Run-up and landing still follow it.
 - Pay at contact for foot speed, for the hip moving up, and for the pelvis moving on through the ball ([`g1fk/power.py`](../g1fk/power.py)).
 - Two kinds of shots: arched into a top corner, now asked for from every distance, or low-driven into a bottom corner. A low shot earns less the higher it rises above the flattest path that still gets there.
 - Contact stays on the inside of the boot. It is as efficient as the laces, and the finesse style was asked for by the project's owner.

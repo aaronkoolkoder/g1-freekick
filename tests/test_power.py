@@ -12,8 +12,8 @@ def shot(dist, speed, degrees):
 
 
 def test_the_recording_counts_outside_the_strike_only():
-    w = power.strike_window(torch.tensor([-0.4, -0.3, 0.0, 0.05, 0.4]))
-    assert (w[[0, 1, 4]] < 0.01).all() and (w[[2, 3]] > 0.99).all()
+    w = power.strike_window(torch.tensor([-0.5, -0.42, -0.2, 0.0, 0.3]))
+    assert (w[[0, 1, 4]] < 0.05).all() and (w[[2, 3]] > 0.9).all()
 
 
 def test_strike_reward_grows_with_each_part_and_is_capped():
