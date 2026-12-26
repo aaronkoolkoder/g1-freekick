@@ -25,6 +25,7 @@ DEFAULTS = dict(
     max_drift=0.0,  # m; with a run-up, end the episode when the pelvis strays this far from the recorded path (0: never)
     swing_weight=0.0,  # run-up: multiplies the rewards for the kicking foot following the recorded swing
     max_swing_gap=0.0,  # m; end the episode when that foot is this far from the recorded swing (0: never)
+    must_hit=0.0,  # m/s; with a run-up, end the episode when the ball has not been hit at least this fast HIT_BY after contact is due
     leg_free=0.8,  # how much of the kicking leg's style is waived around contact, to leave room for aiming
     flow=0.0,  # weight of the rewards for one continuous kick, see flow.py
     settle_s=2.0,  # keep balancing this long after the kick before the episode may end
@@ -58,6 +59,7 @@ DEFAULTS = dict(
     randomize_from=0.3,  # curriculum level at which randomised physics, delay and noise switch on
     reward_weights=core.REWARDS,
 )
+HIT_BY = 0.14  # s
 SHOT_DELAY = 5  # control steps between first touch and judging the shot
 
 
@@ -306,6 +308,9 @@ class FreeKickEnv:
             self.path_sums += near_path
             if self.cfg["max_drift"]:
                 strayed = drift > self.cfg["max_drift"]
+            if self.cfg["must_hit"]:
+                due = (state["time"] - style.CONTACT_AT - HIT_BY).abs() < self.dt / 2
+                strayed = strayed | (due & (self.max_speed < self.cfg["must_hit"]))
             if self.cfg["swing_weight"]:
                 swing, gap = style.swing_reward(
                     dict(state, shot_yaw=self.shot_yaw, kick_time=(self.kick_step - self.lead) * self.dt), self.style, self.ball_spot, self.dt)

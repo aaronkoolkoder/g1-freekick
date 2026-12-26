@@ -137,3 +137,20 @@ def test_recorded_foot_matches_the_robot(env):
     want = style.turn(env.shot_yaw, env.style.at(phase)["swing"])
     want[:, :2] += env.ball_spot[:, :2]
     assert (env.foot_pos[:, 1] - want).norm(dim=-1).max() < 0.03
+
+
+def test_a_swing_that_misses_the_ball_ends_the_attempt(env):
+    from g1fk import style
+    from g1fk.env import HIT_BY
+    env.cfg["must_hit"] = 2.0
+    try:
+        due = env.lead + round((style.CONTACT_AT + HIT_BY) / env.dt)
+        for before, ends in ((1, True), (3, False)):  # the next step is the one that decides, or an earlier one
+            start(env, 0.0)
+            env.episode_length_buf[:] = due - before
+            env.max_speed[:] = torch.where(torch.arange(N) < N // 2, 0.0, 5.0)  # half of them hit the ball
+            done = env.step(env.last_actions.clone())[2].bool()
+            assert done[: N // 2].all() == ends
+            assert not done[N // 2 :].any()
+    finally:
+        env.cfg["must_hit"] = 0.0
