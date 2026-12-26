@@ -169,3 +169,19 @@ What was learned:
 - **The leg follows through.** It reaches 52 cm past the ball, before 27 cm, and is set down 37 cm past it, before 12 cm.
 - **It cost about half a percent of goals:** 98.7% against 99.2%. The weakest spot is 8 m from the far right (60°) at 85%, before 89%.
 - **A wall still stops it.** With two players in the way 35% go in, and 5% when the wall stands in the line of the shot. No run was trained against a wall.
+
+## Run 13: `mimic` and `mimic2` (stopped)
+
+| | |
+|---|---|
+| Setup | From scratch on the corrected physics (see "Realistic kicks and motors" in [DECISIONS.md](DECISIONS.md)): learn a recorded human run-up and kick, with little reward for scoring. `mimic2` continued from `mimic` |
+| Length | `mimic` 27.8 min, 543,900 attempts, 76.5 M steps. `mimic2` 17.6 min, 220,708 attempts, 46.7 M steps. Both stopped by hand |
+| Result | No goals. The robot walks up to the ball like the recording, but does not kick it |
+
+What was learned:
+
+- **`mimic` froze beside the ball for a second and then tapped it at 0.7 m/s.** The recording waited at the moment of contact until the ball was touched, so standing in that
+  pose kept earning style rewards. With a run-up the recording now never waits.
+- **`mimic2` left out the swing.** It walked up, set its foot down and nudged the ball at 0.6 m/s. A robot that holds its kicking leg still keeps about 90% of the style
+  rewards, because the swing is short and is averaged with all other joints. The kicking foot now has its own reward for place and velocity, and an attempt ends when it is
+  too far from the recorded swing.

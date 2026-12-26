@@ -9,6 +9,9 @@ WAIT = 1.6  # s, latest time of the kick that still earns style
 FOLLOW = 0.9  # s after contact in which the follow-through replaces the "feet together" rewards
 CONTACT_AT = 0.56  # s on the episode clock at which the reference meets the ball
 PATH_WEIGHT, PATH_SCALE = 2.0, 0.20  # run-up only: pelvis on the recorded path to the ball, per second and m
+# The kicking foot on its own, as a robot that skipped the whole swing kept 90% of the rewards above. Per second, inside SWING.
+SWING = (-0.35, 0.45)  # s relative to contact: back-swing to the top of the follow-through
+SWING_WEIGHTS, SWING_POS, SWING_VEL = (4.0, 4.0), 0.20, 2.0  # place and velocity; m, m/s
 AIM_FREE = 0.10  # s around contact in which the kicking leg is mostly free, so that aiming wins over style
 RIGHT_LEG = slice(6, 12)
 STYLE = [1.0] * 12 + [1.5] + [0.6] * 10  # legs, waist, arms
@@ -26,9 +29,19 @@ class Reference:
         self.dt = float(data["t"][1] - data["t"][0])
         self.data = {k: torch.as_tensor(data[k], dtype=torch.float32, device=device) for k in ("q", "gravity", "yaw", "feet", "path", "quat", "dq", "vel", "ang") if k in data}
         self.n = len(data["t"])
+        if "path" in self.data:  # right foot relative to the ball's spot, x towards the target
+            d = self.data
+            back = d["quat"] / d["quat"].norm(dim=-1, keepdim=True) * torch.tensor([1.0, -1.0, -1.0, -1.0], device=device)
+            d["swing"] = d["path"] + rotate_inverse(back, d["feet"][:, 1])
+            d["swing_vel"] = torch.gradient(d["swing"], spacing=self.dt, dim=0)[0]
+        # With a run-up the clock never stops. Waiting at contact for the ball let the robot freeze beside it, earn style
+        # for a second and only then tap it.
+        self.waits = "path" not in self.data
 
     def phase(self, time, kick_time, kicked):
         """Seconds relative to contact. Before the kick the clock stops at contact and waits for the ball."""
+        if not self.waits:
+            return time - self.contact_at
         return torch.where(kicked, time - kick_time, (time - self.contact_at).clamp_max(0.0))
 
     def at(self, phase):
@@ -39,14 +52,14 @@ class Reference:
         return {k: mix(v) for k, v in self.data.items()}
 
 
-def tracking_rewards(s, ref, weights, dt):
+def tracking_rewards(s, ref, weights, dt, leg_free=0.8):
     """s: q (N, 23), base_pos, base_quat (wxyz), gravity (N, 3), foot_pos (N, 2, 3), shot_yaw, time, kick_time, kicked.
 
     shot_yaw is the world direction from the ball's start to the target. Returns the total and the (N, 4) terms.
     """
     phase = ref.phase(s["time"], s["kick_time"], s["kicked"])
     r = ref.at(phase)
-    free = 0.8 * torch.exp(-(phase / AIM_FREE) ** 2)
+    free = leg_free * torch.exp(-(phase / AIM_FREE) ** 2)
     w = torch.tensor(STYLE, device=phase.device).repeat(len(phase), 1)
     w[:, RIGHT_LEG] *= (1.0 - free)[:, None]
     joints = (w * (s["q"] - r["q"]) ** 2).sum(-1) / w.sum(-1)
@@ -62,7 +75,8 @@ def tracking_rewards(s, ref, weights, dt):
     terms = torch.stack((torch.exp(-joints / JOINT_SCALE**2), torch.exp(-foot_err / FOOT_SCALE**2),
                          torch.exp(-tilt / TILT_SCALE**2), torch.exp(-(turn / YAW_SCALE) ** 2)), -1) * weights * dt
     # The reference ends in the standing pose, which stays the goal. Waiting forever instead of kicking earns nothing.
-    terms = terms * (s["kicked"] | (s["time"] < WAIT))[:, None]
+    if ref.waits:
+        terms = terms * (s["kicked"] | (s["time"] < WAIT))[:, None]
     return terms.sum(-1), terms
 
 
@@ -90,4 +104,15 @@ def path_reward(s, ref, spot, dt):
     phase = ref.phase(s["time"], s["kick_time"], s["kicked"])
     want = turn(s["shot_yaw"], ref.at(phase)["path"])[:, :2] + spot[:, :2]
     err = ((s["base_pos"][:, :2] - want) ** 2).sum(-1)
-    return PATH_WEIGHT * dt * torch.exp(-err / PATH_SCALE**2) * (s["kicked"] | (s["time"] < WAIT)), err.sqrt()
+    return PATH_WEIGHT * dt * torch.exp(-err / PATH_SCALE**2), err.sqrt()
+
+
+def swing_reward(s, ref, spot, dt):
+    """Kicking foot at the recorded place with the recorded velocity. s also needs foot_vel. Returns (reward, distance in m, 0 outside SWING)."""
+    phase = ref.phase(s["time"], s["kick_time"], s["kicked"])
+    r = ref.at(phase)
+    on = ((phase >= SWING[0]) & (phase <= SWING[1])).float()
+    gap = (s["foot_pos"][:, 1] - turn(s["shot_yaw"], r["swing"]) - spot * torch.tensor([1.0, 1.0, 0.0], device=spot.device)).norm(dim=-1)
+    slip = (s["foot_vel"][:, 1] - turn(s["shot_yaw"], r["swing_vel"])).norm(dim=-1)
+    place, speed = torch.exp(-(gap / SWING_POS) ** 2), torch.exp(-(slip / SWING_VEL) ** 2)
+    return on * dt * (SWING_WEIGHTS[0] * place + SWING_WEIGHTS[1] * speed), on * gap

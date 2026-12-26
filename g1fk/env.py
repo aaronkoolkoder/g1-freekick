@@ -23,6 +23,9 @@ DEFAULTS = dict(
     latest_start=0.36,  # run-up: random starts are at least this many seconds before contact
     style_weight=1.0,  # multiplies the rewards for moving like the reference
     max_drift=0.0,  # m; with a run-up, end the episode when the pelvis strays this far from the recorded path (0: never)
+    swing_weight=0.0,  # run-up: multiplies the rewards for the kicking foot following the recorded swing
+    max_swing_gap=0.0,  # m; end the episode when that foot is this far from the recorded swing (0: never)
+    leg_free=0.8,  # how much of the kicking leg's style is waived around contact, to leave room for aiming
     flow=0.0,  # weight of the rewards for one continuous kick, see flow.py
     settle_s=2.0,  # keep balancing this long after the kick before the episode may end
     action_scale=0.25,
@@ -99,6 +102,7 @@ class FreeKickEnv:
             self.ball_spot = torch.zeros(num_envs, 3, device=self.device)
             self.full = torch.zeros(num_envs, dtype=torch.bool, device=self.device)  # episode has the whole run-up
             self.path_sums = torch.zeros(num_envs, device=self.device)
+            self.swing_sums = torch.zeros(num_envs, device=self.device)
         self.full_rate = 0.0  # goal rate of kicks with the whole run-up
         self.weights = torch.tensor([self.cfg["reward_weights"][k] for k in core.REWARDS], device=self.device)
 
@@ -234,6 +238,7 @@ class FreeKickEnv:
         v = torch.zeros(n, self.robot.n_dofs, device=self.device)
         v[:, :3], v[:, 3:6], v[:, self.k.motor_idx] = s["vel"], s["ang"], s["dq"]
         self.ball_spot[ids], self.full[ids], self.path_sums[ids] = ball, full, 0.0
+        self.swing_sums[ids] = 0.0
         return started, v
 
     def _randomize(self, ids):
@@ -289,7 +294,7 @@ class FreeKickEnv:
         if self.cfg["style"]:
             extra, parts = style.tracking_rewards(
                 dict(state, base_quat=self.base_quat, shot_yaw=self.shot_yaw, kick_time=(self.kick_step - self.lead) * self.dt),
-                self.style, self.style_weights, self.dt)
+                self.style, self.style_weights, self.dt, self.cfg["leg_free"])
             reward = reward + extra
             self.style_sums += parts
         strayed = torch.zeros_like(ev["fell"])
@@ -301,6 +306,14 @@ class FreeKickEnv:
             self.path_sums += near_path
             if self.cfg["max_drift"]:
                 strayed = drift > self.cfg["max_drift"]
+            if self.cfg["swing_weight"]:
+                swing, gap = style.swing_reward(
+                    dict(state, shot_yaw=self.shot_yaw, kick_time=(self.kick_step - self.lead) * self.dt), self.style, self.ball_spot, self.dt)
+                swing = swing * self.cfg["swing_weight"]
+                reward = reward + swing
+                self.swing_sums += swing
+                if self.cfg["max_swing_gap"]:
+                    strayed = strayed | (gap > self.cfg["max_swing_gap"])
         self.episode_sums += terms
 
         timeout = self.episode_length_buf >= self.max_episode_length
@@ -427,7 +440,8 @@ class FreeKickEnv:
             if full.any():
                 share = full.float().mean().item()
                 self.full_rate += w * share * ((goal * full).sum().item() / full.sum().item() - self.full_rate)
-            log |= {"kick/full_rate": self.full_rate, "reward/track_path": self.path_sums[ids].mean()}
+            log |= {"kick/full_rate": self.full_rate, "reward/track_path": self.path_sums[ids].mean(),
+                    "reward/track_swing": self.swing_sums[ids].mean(), "kick/length_s": self.episode_length_buf[ids].float().mean() * self.dt}
         ng = goal.sum().clamp_min(1)
         log |= {
             "kick/goal_rate": goal.mean(), "kick/touch_rate": kicked.mean(),

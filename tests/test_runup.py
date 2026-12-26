@@ -93,3 +93,47 @@ def test_episode_clock(env):
     obs = env.get_observations()["policy"]
     assert env.lead == 82 and env.max_episode_length == 282
     assert torch.allclose(obs[:, 88], torch.full((N,), 1 + 82 / 200))  # time left on the clock of the standing kick
+
+
+def test_the_reference_does_not_wait_for_the_ball(env):
+    from g1fk import core, style
+    start(env, 0.0)
+    g = torch.zeros(N, 3); g[:, 2] = -1
+    at_contact = style.start_state(env.style, torch.zeros(N), env.ball_spot, env.shot_yaw)
+    pose = dict(q=at_contact["q"], base_pos=at_contact["pos"], base_quat=at_contact["quat"],
+                gravity=core.rotate_inverse(at_contact["quat"], g), shot_yaw=env.shot_yaw,
+                kick_time=torch.full((N,), 1e4), kicked=torch.zeros(N, dtype=torch.bool))
+    ref = env.style.at(torch.zeros(N))["feet"]
+    q = at_contact["quat"][:, None].expand(-1, 2, -1) * torch.tensor([1.0, -1.0, -1.0, -1.0])
+    pose["foot_pos"] = at_contact["pos"][:, None] + style.rotate_inverse(q, ref)
+    total = lambda t: style.tracking_rewards(dict(pose, time=torch.full((N,), t)), env.style, env.style_weights, 1.0)[0].mean()
+    assert total(style.CONTACT_AT + 0.3) < 0.4 * total(style.CONTACT_AT)  # frozen in the pose of contact
+
+
+def test_skipping_the_swing_costs_the_swing_reward(env):
+    from g1fk import style
+    ref, spot = env.style, env.ball_spot
+    start(env, 0.0)
+    def swing(phase, held=None):
+        """Reward and gap of a foot that follows the recording, or stays where it was at `held`."""
+        r = ref.at(torch.full((N,), held if held is not None else phase))
+        foot = style.turn(env.shot_yaw, r["swing"]) + spot * torch.tensor([1.0, 1.0, 0.0])
+        vel = style.turn(env.shot_yaw, r["swing_vel"]) * (held is None)
+        s = dict(foot_pos=foot[:, None].expand(-1, 2, -1), foot_vel=vel[:, None].expand(-1, 2, -1), shot_yaw=env.shot_yaw,
+                 time=torch.full((N,), style.CONTACT_AT + phase), kick_time=torch.zeros(N), kicked=torch.zeros(N, dtype=torch.bool))
+        return [x.mean().item() for x in style.swing_reward(s, ref, spot, 1.0)]
+    assert swing(0.0) == pytest.approx([sum(style.SWING_WEIGHTS), 0.0], abs=1e-2)
+    assert swing(-1.0)[0] == 0.0 and swing(1.0)[0] == 0.0  # only during the swing
+    reward, gap = swing(0.0, held=-0.4)
+    assert reward < 0.05 * sum(style.SWING_WEIGHTS) and gap > 0.5
+    assert ref.data["swing_vel"].norm(dim=-1).max() > 6.0  # the recorded swing is fast
+
+
+def test_recorded_foot_matches_the_robot(env):
+    """The swing is worked out from the recording alone, so check it against the simulator's own foot."""
+    from g1fk import style
+    start(env, 0.0)
+    phase = (env.episode_length_buf - env.lead) * env.dt - style.CONTACT_AT
+    want = style.turn(env.shot_yaw, env.style.at(phase)["swing"])
+    want[:, :2] += env.ball_spot[:, :2]
+    assert (env.foot_pos[:, 1] - want).norm(dim=-1).max() < 0.03

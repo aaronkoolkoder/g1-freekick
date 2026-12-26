@@ -73,3 +73,5 @@ One line each: decision, then reason.
 
 ## A natural kick
 - Learn the recorded human run-up and kick first, and only then to score - in run 11 both were learned at once and the result was neither a good kick nor a natural one. The likely reason is that a shot was worth far more than the movement.
+- The kicking foot is rewarded on its own from 0.35 s before to 0.45 s after contact, and an attempt ends when the foot is 0.45 m from the recorded swing - a policy that skipped the swing kept about 90% of the other style rewards.
+- The recording does not wait for the ball when there is a run-up - waiting paid the robot for freezing beside the ball.

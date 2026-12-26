@@ -33,6 +33,11 @@ p.add_argument("--runup", action="store_true", help="walk up to the ball; --styl
 p.add_argument("--full-share", type=float, default=0.35, help="share of episodes with the whole run-up")
 p.add_argument("--style-weight", type=float, default=1.0, help="multiplies the rewards for moving like the reference")
 p.add_argument("--task-weight", type=float, default=1.0, help="multiplies the one-off rewards for the shot")
+p.add_argument("--swing-weight", type=float, default=0.0, help="reward for the kicking foot following the recorded swing")
+p.add_argument("--max-swing-gap", type=float, default=0.0, help="end the episode when that foot is this far (m) from it")
+p.add_argument("--leg-free", type=float, default=0.8)
+p.add_argument("--latest-start", type=float, default=0.36, help="run-up: random starts are at least this long (s) before contact")
+p.add_argument("--fixed-level", action="store_true", help="switch the curriculum off")
 p.add_argument("--max-drift", type=float, default=0.0, help="m from the recorded path at which an episode ends, 0: never")
 p.add_argument("--flow", type=float, default=0.0, help="weight of the rewards for one continuous kick")
 p.add_argument("--far-bias", type=float, default=1.0, help="below 1: more long shots")
@@ -60,7 +65,9 @@ for item in a.set:
     assert k in weights, k
     weights[k] = float(v)
 env = FreeKickEnv(a.num_envs, dict(randomize=a.randomize, obs_noise=a.obs_noise, reward_weights=weights, style=a.style, flow=a.flow, runup=a.runup, full_share=a.full_share,
-                                              style_weight=a.style_weight, max_drift=a.max_drift,
+                                              style_weight=a.style_weight, max_drift=a.max_drift, swing_weight=a.swing_weight,
+                                              max_swing_gap=a.max_swing_gap, leg_free=a.leg_free, latest_start=a.latest_start,
+                                              **(dict(level_step=0.0) if a.fixed_level else {}),
                                               far_bias=a.far_bias, inswing_share=a.inswing),
                   dict(substeps=a.substeps, randomizable=a.randomize), kernels)
 log_dir = Path("logs") / a.name
