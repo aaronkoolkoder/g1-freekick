@@ -114,5 +114,11 @@ One line each: decision, then reason.
 ## Final measurements
 - The speed of the training loop was measured again with the settings of the last run (`--config`), 8,192 robots and 8 physics substeps - the older profile (4,096 robots, 4 substeps, no run-up) flattered the kernels, because cheaper physics makes their share larger.
 - The policy in `policies/` holds only the actor and its input scaling (0.9 MB instead of 5.2) - that is all it needs to play. Continuing the training needs a checkpoint of your own.
-- The highlight reel shows a well-aimed goal per position, two misses picked at random and one kick against the medium goalkeeper, and its last card gives the goal rate without a goalkeeper - so the picked kicks are not mistaken for the average.
+- The highlight reel shows a well-aimed goal per spot and two misses picked at random, and its last card gives the measured goal rates - so the picked kicks are not mistaken for the average.
 - Rings of equal width in the goal map - drawn to scale, the numbers at 5 and 6 m overlapped.
+
+## Videos on a real pitch
+- The pitch has its markings: goal area 5.5 m, penalty area 16.5 m, spot at 11 m, arc with 9.15 m radius, touchlines 68 m apart, lines 12 cm wide - asked for by the project's owner. They are drawn only and do not touch the physics.
+- All free kicks in the videos start outside the penalty area (17 to 20 m), and there are two penalties - closer free kicks inside the box do not exist in football. The policy itself is unchanged and was trained from 5 to 20 m.
+- For each spot the video shows a goal without a bounce if there is one, from the faster half, closest to its aim point. Only 65% of the free kicks from there score without a bounce, so the README gives both rates.
+- No goalkeeper in the videos or the README any more - asked for by the project's owner. The tests against one stay in the environment notes.

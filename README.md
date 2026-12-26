@@ -31,7 +31,7 @@ The recording comes from [RoboNaldo](https://github.com/OpenDriveLab/RoboNaldo) 
 
 | | |
 |---|---|
-| Test kicks | 11,200 (200 from each of 56 positions), no goalkeeper |
+| Test kicks | 11,200 (200 from each of 56 positions), into an empty goal |
 | Kicks in training | 5,703,226 over all runs that led to this policy, 1,089,102 of them in the last run |
 | Training time | 7.7 hours in total, 2.0 hours for the last run |
 | With random ball mass, friction, motor strength, delays and sensor noise | 93.8% goals, 76.8% without a bounce, 0.28% falls |
@@ -43,18 +43,14 @@ The recording comes from [RoboNaldo](https://github.com/OpenDriveLab/RoboNaldo) 
 These are the runs since the goal has its real size. The rates include the random noise used for exploration. The longest shots were added in `far` and the reward for shots without a bounce in `air`, so the curves do not
 measure the same task all the way through. Every run is described in the [training log](docs/TRAINING_LOG.md).
 
-**Against opponents.** The policy never saw a goalkeeper or a wall in training and does not know that they are there. 900 kicks each:
+**From the places in the videos.** All free kicks there are taken from outside the penalty area, 17 to 20 m from goal and up to 28° to either side:
 
-| Opponent | All | 6 m | 9 m | 12 m |
+| | Test kicks | Goals | Goals without a bounce | Falls |
 |---|---:|---:|---:|---:|
-| none | 99% | 100% | 100% | 96% |
-| easy keeper | 97% | 100% | 99% | 93% |
-| medium keeper | 83% | 100% | 97% | 52% |
-| hard keeper | 70% | 100% | 66% | 44% |
-| wall of 2 | 71% | 55% | 77% | 82% |
+| Free kicks from outside the box | 8,000 | 96.0% | 65% | 0.00% |
+| Penalties, 11 m | 2,000 | 92.8% | 90% | 0.10% |
 
-The keeper is a simple scripted figure, and its reaction times and speeds are my own estimates. High shots beat it more often than low ones: 86% against 78% for the medium keeper, 78% against 57% for the hard one.
-With the wall between ball and aim point 44% of the kicks scored, otherwise 98%.
+Penalties go in a little less often because about two thirds of them aim at a top corner: in the recording for the videos, all 11 misses of 128 penalties hit the crossbar.
 
 **Curl.** Shots bend sideways by 6 cm from 5 to 7 m and 33 cm from 15 to 20 m (median). That is little: the ball turns about once or twice per second. The robot places the ball with the inside of the foot, but power and height paid more than spin.
 
@@ -65,7 +61,7 @@ changes these numbers by 1% or less.
 
 - It has never run on a real robot. It is told exactly where the ball is, and it always uses the same run-up and the right foot.
 - From 20 m only 57% of the shots reach the goal without a bounce. The weakest spot is 18 m, 15° to the right, with 87% goals.
-- With a goalkeeper of medium speed, only half of the shots from 12 m go in.
+- It always shoots at an empty goal and has not been trained against opponents. [Tests with some](docs/ENVIRONMENT.md#goalkeeper-and-wall) are in the notes.
 - The standing foot slides about 5 cm before the ball is hit. The chest is about 30 cm behind the ball, further than a coach would like.
 - The motors need about 3 kW for a moment. I did not check whether the battery can deliver that.
 
@@ -73,12 +69,12 @@ changes these numbers by 1% or less.
 
 | | |
 |---|---|
-| **[Highlight reel](media/highlights.mp4)** (68 s) | all positions, slow motion, two misses and a kick against the medium goalkeeper |
-| Single positions | [centre, 8 m](media/center.mp4) · [left, 9 m](media/left_angle.mp4) · [right, 9 m](media/right_angle.mp4) · [free kick from 18 m](media/long_range.mp4) · [tight angle, 6 m](media/tight_angle.mp4) · [top corner](media/top_corner.mp4) |
-| Goalkeeper | [top corner against the medium goalkeeper, 9 m](media/goalkeeper.mp4) |
-| Misses | [off the post from 18 m](media/miss_1.mp4) · [off the crossbar from 9 m](media/miss_2.mp4) |
+| **[Highlight reel](media/highlights.mp4)** (90 s) | free kicks from outside the box, two penalties, slow motion and two misses |
+| Free kicks | [centre, 18 m](media/center.mp4) · [from the left, 19 m](media/left_angle.mp4) · [from the right, 19 m](media/right_angle.mp4) · [wide left, 20 m](media/wide.mp4) · [centre, 20 m](media/long_range.mp4) · [top corner, 17 m](media/top_corner.mp4) |
+| Penalties | [left](media/penalty_left.mp4) · [right](media/penalty_right.mp4) |
+| Misses | [off the post from 18 m](media/miss_1.mp4) · [wide from 20 m](media/miss_2.mp4) |
 
-Each shows the kick from behind, from the side, from the goal and from above, and in slow motion (the goalkeeper clip has fewer views). The goals shown are well-aimed ones. The misses were picked at random.
+Each shows the kick from several sides and in slow motion. The pitch has the markings of the Laws of the Game at full size. The goals shown were picked for good aim and for flying in without a bounce. The misses were picked at random.
 
 ## CUDA kernels
 
@@ -133,7 +129,7 @@ python scripts/make_reference.py assets/motion/right_kick.npz --runup 0.35 --out
 
 ```bash
 python scripts/evaluate.py policies/free_kick.pt --runup assets/motion/runup.npz --out docs/data/eval.json
-python scripts/evaluate.py policies/free_kick.pt --runup assets/motion/runup.npz --out /tmp/keeper.json --distances 6 9 12 --angles -30 0 30 --keeper medium
+python scripts/evaluate.py policies/free_kick.pt --runup assets/motion/runup.npz --out docs/data/eval_set_pieces.json --per-cell 400 --set-pieces    # free kicks outside the box, penalties
 python scripts/make_charts.py --runs
 python scripts/check_physics.py policies/free_kick.pt --runup assets/motion/runup.npz --substeps 16    # is the kick plausible?
 ```
@@ -141,7 +137,7 @@ python scripts/check_physics.py policies/free_kick.pt --runup assets/motion/runu
 **Render** the videos:
 
 ```bash
-RUNUP=assets/motion/runup.npz EVAL=docs/data/eval.json scripts/make_media.sh policies/free_kick.pt    # clips, highlight reel and GIF, into media/
+RUNUP=assets/motion/runup.npz EVAL=docs/data/eval_set_pieces.json scripts/make_media.sh policies/free_kick.pt    # clips, highlight reel and GIF, into media/
 ```
 
 **Train further** (inside `tmux`; checkpoints and `progress.jsonl` go to `logs/my_run/`). These are the settings of the last run:
@@ -171,7 +167,7 @@ python scripts/profile_loop.py logs/my_run/final.pt --config logs/my_run/config.
 
 ## Documentation
 
-- [Environment](docs/ENVIRONMENT.md): observations, actions, rewards, randomisation, ball physics, goalkeeper and wall
+- [Environment](docs/ENVIRONMENT.md): observations, actions, rewards, randomisation, ball physics, tests with opponents
 - [Kernels](docs/KERNELS.md): how each one works, tests, benchmarks
 - [Training log](docs/TRAINING_LOG.md): every run and what came of it
 - [Decisions](docs/DECISIONS.md): choices and reasons
