@@ -15,12 +15,12 @@ import torch
 import genesis as gs
 
 POSITIONS = {  # name: (distance m, angle deg)
-    "center": (4.0, 0.0),
-    "left_angle": (4.5, 35.0),
-    "right_angle": (4.5, -35.0),
-    "long_range": (7.0, 0.0),
-    "tight_angle": (2.5, 60.0),
-    "top_corner": (4.0, 0.0),  # always asked for a top corner, both sides
+    "center": (8.0, 0.0),
+    "left_angle": (9.0, 30.0),
+    "right_angle": (9.0, -30.0),
+    "long_range": (18.0, 0.0),
+    "tight_angle": (6.0, 45.0),
+    "top_corner": (5.5, 0.0),  # always asked for a top corner, both sides
 }
 
 
@@ -39,7 +39,7 @@ class Net:
 
     def __call__(self):
         p, v = self.env.ball.get_pos(), self.env.ball.get_dofs_velocity()
-        self.caught |= (p[:, 0] > 0.02) & (p[:, 0] < 1) & (p[:, 1].abs() < self.side) & (p[:, 2] < self.top)
+        self.caught |= (p[:, 0] > 0.02) & (p[:, 0] < self.back + 0.1) & (p[:, 1].abs() < self.side) & (p[:, 2] < self.top)
         gap = torch.stack((self.back - p[:, 0], self.side - p[:, 1].abs(), self.top - p[:, 2]), -1)
         out = torch.stack((v[:, 0], v[:, 1] * p[:, 1].sign(), v[:, 2]), -1)
         # Braking by KEEP per substep takes v dt / (1 - KEEP) of travel, so start exactly that far from the net.
@@ -62,7 +62,7 @@ if __name__ == "__main__":
     p.add_argument("--runup", metavar="REFERENCE", help="for policies trained with a run-up: the reference made with make_reference.py --runup")
     p.add_argument("--wall", type=int, default=0, metavar="PLAYERS", help="defensive wall on the near-post side")
     p.add_argument("--keeper", metavar="LEVEL", help="scripted goalkeeper: easy, medium, hard or DELAY,SPEED")
-    p.add_argument("--top-z", type=float, default=1.35, help="aimed height for the top_corner position")
+    p.add_argument("--top-z", type=float, default=2.0, help="aimed height for the top_corner position")
     a = p.parse_args()
     if a.close:
         POSITIONS = {"close": (2.3, 0.0)}
@@ -86,7 +86,7 @@ if __name__ == "__main__":
     if "top_corner" in POSITIONS:
         ids = (which == list(POSITIONS).index("top_corner")).nonzero(as_tuple=True)[0]
         side = 1.0 - 2.0 * (torch.arange(len(ids), device=gs.device) % 2)
-        y = side * (0.8 + 0.25 * torch.rand(len(ids), device=gs.device))
+        y = side * (2.8 + 0.5 * torch.rand(len(ids), device=gs.device))
         env._reset(ids, spot=spots[ids], target=torch.stack((y, torch.full_like(y, a.top_z)), -1))
         env.high[ids] = True
     env._refresh()

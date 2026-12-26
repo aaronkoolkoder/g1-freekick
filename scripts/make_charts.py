@@ -87,8 +87,8 @@ def evaluation(path):
         ax.text(d * np.cos(mid), d * np.sin(mid), f"{100 * v:.0f}", ha="center", va="center",
                 fontsize=9.5 if d * np.radians(da) > 0.9 else 7.5, color="white" if v > 0.45 else INK)
     r = max(dists) + dr / 2
-    ax.plot([-1.3, 1.3], [0, 0], color=INK, linewidth=5, solid_capstyle="butt")
-    ax.text(0, 0.25, "goal, 2.6 m wide", ha="center", va="bottom", fontsize=9, color=MUTED)
+    ax.plot([-3.66, 3.66], [0, 0], color=INK, linewidth=5, solid_capstyle="butt")
+    ax.text(0, 0.25, "goal, 7.32 m wide", ha="center", va="bottom", fontsize=9, color=MUTED)
     for ang in angles:
         t = np.radians(270 - ang)
         side = "" if ang == 0 else " left" if ang > 0 else " right"

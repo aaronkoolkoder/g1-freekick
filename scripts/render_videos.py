@@ -16,9 +16,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-TITLES = {"close": "Close, 2.3 m", "center": "Centre, 4 m", "left_angle": "Left angle, 4.5 m at 35°",
-          "right_angle": "Right angle, 4.5 m at 35°", "long_range": "Long range, 7 m",
-          "tight_angle": "Tight angle, 2.5 m at 60°", "top_corner": "Top corner target, 4 m", "top_corner_hit": "Top corner, 4 m"}
+TITLES = {"close": "Close, 2.3 m", "center": "Centre, 8 m", "left_angle": "Left angle, 9 m at 30°",
+          "right_angle": "Right angle, 9 m at 30°", "long_range": "Free kick, 18 m",
+          "tight_angle": "Tight angle, 6 m at 45°", "top_corner": "Top corner target, 5.5 m", "top_corner_hit": "Top corner, 5.5 m"}
 VIEWS = ("behind", "side", "keeper", "overhead")
 FONT = "/usr/share/fonts/truetype/ubuntu/UbuntuSans[wdth,wght].ttf"
 ACCENT = (255, 122, 60)
@@ -26,6 +26,7 @@ FOV = 45  # degrees, vertical
 KEEPER_FOVS = (45, 58, 70)  # the keeper view may need a wider lens; one camera is built for each
 HIT = 0.3  # m from the target within which a kick may be called a top-corner shot
 FPS = 50
+HALF, BAR, DEEP = 3.66 + 0.06, 2.44 + 0.06, 2.0  # centre of the posts, of the crossbar, depth of the net, m
 
 
 def parse():
@@ -35,7 +36,7 @@ def parse():
     p.add_argument("--only", nargs="*", help="positions to render, or miss_1, miss_2")
     p.add_argument("--views", nargs="*", default=list(VIEWS))
     p.add_argument("--res", type=int, nargs=2, default=(1280, 720))
-    p.add_argument("--seconds", type=float, default=4.0, help="longest clip; most end 0.9 s after the ball crosses")
+    p.add_argument("--seconds", type=float, default=7.0, help="longest clip; most end 0.9 s after the ball crosses")
     p.add_argument("--no-slow", action="store_true")
     p.add_argument("--misses", type=int, default=2, help="how many misses to render for the reel")
     p.add_argument("--stride", type=int, default=1, help="render every n-th frame only, for quick checks")
@@ -126,7 +127,7 @@ def scene_points(ball, aim):
     b, d = np.array([*ball, 0.0]), np.array([*aim, 0.0])
     n = np.array([-d[1], d[0], 0.0])
     robot = [b + i * d + j * n + [0, 0, h] for i in (-1.0, 0.6) for j in (-0.5, 0.6) for h in (0.0, 1.4)]
-    goal = [np.array([x, y, h]) for x in (0.0, 0.9) for y in (-1.4, 1.4) for h in (0.0, 1.9)]
+    goal = [np.array([x, y, h]) for x in (0.0, DEEP) for y in (-HALF - 0.1, HALF + 0.1) for h in (0.0, BAR + 0.1)]
     return robot, goal
 
 
@@ -140,9 +141,9 @@ def keeper_camera(body, path, target, res):
     r = 0.13  # ball radius and a little air
     ball = np.vstack([path + o for o in ([0, r, 0], [0, -r, 0], [0, 0, r], [0, 0, -r], [r, 0, 0], [-r, 0, 0])])
     points, best = np.vstack([body, ball, target]), (-np.inf,)
-    ys, zs = np.linspace(-3.5, 3.5, 29), np.linspace(0.3, 2.4, 8)
-    spots = [(x, y, h) for x in (0.2, 0.45, 0.7) for y in ys[np.abs(ys) < 1.1] for h in zs[zs < 1.6]]
-    spots += [(x, y, h) for x in (1.3, 1.8, 2.4, 3.2) for y in ys for h in zs]
+    ys, zs = np.linspace(-5.5, 5.5, 45), np.linspace(0.3, 2.4, 8)
+    spots = [(x, y, h) for x in (0.3, 0.9, 1.6) for y in ys[np.abs(ys) < HALF - 0.3] for h in zs[zs < 1.6]]
+    spots += [(x, y, h) for x in (DEEP + 0.4, DEEP + 1.0, DEEP + 2.0) for y in ys for h in zs]
     for c in np.array(spots):
         near = np.linalg.norm(path - c, axis=1).min()
         if near < 0.6:
@@ -150,11 +151,11 @@ def keeper_camera(body, path, target, res):
         # Where each line of sight passes the goal frame.
         ray = points - c
         blocked = np.zeros(len(points), bool)
-        for y in (-1.34, 1.34):
+        for y in (-HALF, HALF):
             t = np.clip(((np.array([0, y]) - c[:2]) * ray[:, :2]).sum(1) / (ray[:, :2] ** 2).sum(1), 0, 1)
             blocked |= (np.linalg.norm(c[:2] + t[:, None] * ray[:, :2] - [0, y], axis=1) < 0.12) & (t < 0.98)
         t = -c[0] / np.where(np.abs(ray[:, 0]) < 1e-6, 1e-6, ray[:, 0])
-        blocked |= (t > 0) & (t < 0.98) & (np.abs(c[2] + t * ray[:, 2] - 1.84) < 0.12) & (np.abs(c[1] + t * ray[:, 1]) < 1.4)
+        blocked |= (t > 0) & (t < 0.98) & (np.abs(c[2] + t * ray[:, 2] - BAR) < 0.12) & (np.abs(c[1] + t * ray[:, 1]) < HALF + 0.06)
         unit = ray / np.linalg.norm(ray, axis=1, keepdims=True)
         for fov in KEEPER_FOVS:
             ty = np.tan(np.radians(fov / 2))
@@ -311,7 +312,7 @@ def render(a, kicks, chosen):
 
         def stats(s):
             struck = s >= contact + 16
-            return [(f"{np.hypot(*start):.1f} m", "distance", "0.0 m"), (speed if struck else "–", "ball speed", "00.0 m/s"),
+            return [(f"{np.hypot(*start):.1f} m", "distance", "00.0 m"), (speed if struck else "–", "ball speed", "00.0 m/s"),
                     (spin if struck else "–", "spin", "0.0 rev/s"), (result if s >= decided else "–", "result", result)]
 
         def clip(name, cam_pose, states, tag, fps):

@@ -80,7 +80,7 @@ One line each: decision, then reason.
 
 ## Full-size goal
 - The goal is now 7.32 x 2.44 m, a real one, instead of 2.6 x 1.8 m - asked for by the project's owner. All results up to run 15 belong to the small goal.
-- Kicks from 5 to 16.5 m, the edge of a full-size penalty area - the G1 sends the ball off at 9 to 10 m/s. At 9.7 m/s the ball flies in from about 8 m, bounces in from about 12 m and only just rolls in from 16.5 to 18 m (core.predict_crossing). Real free kicks from 20 to 25 m, or over a wall 9.15 m away, are out of its reach. More power would need motors the G1 does not have.
+- Kicks from 5 to 20 m, first only to 16.5 m - the limit was set for a ball at 9.7 m/s, which only just rolls in from 16.5 to 18 m. After 15 minutes at the big goal the ball left at 11.8 m/s, and at that speed it still rolls in from 20 to 22 m (core.predict_crossing). From beyond about 10 m it bounces or rolls in. A shot over a wall 9.15 m away stays out of reach.
 - Beyond 9 m the aim points lie low - no shot this robot can take arrives high from there.
 - Sidespin fades on the ground by about 7 rad/s each second - it never faded before, because the solver's torsional friction hardly acts on a rolling ball. The rate rests on an assumed contact radius of 1.5 cm.
 - The shot prediction follows the simulator's rolling ball more closely - its curl on the ground was 0.6 times that of the simulator, which put long shots 26 cm off on average.

@@ -8,7 +8,7 @@ from PIL import Image
 
 OUT = Path(__file__).resolve().parent.parent / "renders" / "props" / os.environ.get("G1FK_PROPS", "")  # one folder per render process
 FLOOR, WALL, LINE = (44, 44, 46), (62, 62, 65), (84, 84, 88)
-ROOM = (-13.0, 5.0, -11.0, 11.0, 4.0)  # x min, x max, y min, y max, height
+ROOM = (-24.0, 7.0, -17.0, 17.0, 6.0)  # x min, x max, y min, y max, height
 
 
 def _grid(name, base, line, px=1024, cells=2):
