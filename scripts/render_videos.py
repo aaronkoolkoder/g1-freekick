@@ -183,7 +183,8 @@ def keeper_camera(body, path, target, res):
 def slow_camera(body, ball, aim, res):
     """Side view of the contact with the whole robot below the panel."""
     d, right, z = np.array([*aim, 0.0]), np.array([aim[1], -aim[0], 0.0]), np.array([0.0, 0.0, 1.0])
-    return *fit(np.vstack([body, [*ball, 0.0]]), -right + 0.06 * d - 0.05 * z, z, res, (-0.95, 0.95, -0.93, 0.6)), z
+    # The head must stay below the panel at the top left.
+    return *fit(np.vstack([body, [*ball, 0.0]]), -right + 0.06 * d - 0.05 * z, z, res, (-0.95, 0.95, -0.93, 0.5)), z
 
 
 def camera(view, ball, aim, res):

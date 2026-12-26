@@ -262,3 +262,17 @@ What was learned:
 What was learned:
 
 - **Paying for power gave power.** With full reward up to 10 m/s instead of 5, the ball got about 1.7 m/s faster within 15 minutes.
+
+## Run 20: `form`
+
+| | |
+|---|---|
+| Setup | Continued from `fly` with the reward for shooting technique |
+| Length | 44.3 min, 398,029 attempts, 103.2 M steps. Stopped by hand to practise longer flights |
+| Technique | Lean back at contact from 21 to 12 degrees, chest 27 cm behind the ball instead of 38, standing ankle 10 cm behind it instead of 17 (36 recorded kicks each, against run 17) |
+| Result after 32 min | 88% goals over all distances and angles (1,120 kicks), 68% without a bounce, no falls. From 11 m 95 to 100% flew in, from 14 m 60 to 95%, from 20 m 0 to 20% |
+
+What was learned:
+
+- **Better technique went with more power, not less.** The ball leaves at 14.5 m/s, up from 14.2. It is 1.11 times as fast as the boot. The numbers are the same with 8 and 16 physics substeps, and no joint passes its top speed.
+- **From straight in front and far away it misses most.** From 18 m it scored 45 to 75% on one side and 95% on the other.

@@ -102,3 +102,7 @@ One line each: decision, then reason.
 - The test goalkeeper is now 1.88 m tall, reaches 2.4 m high, dives low and covers the whole goal - the old one had the robot's 1.32 m and could move 1.2 m to each side, which says nothing in a goal 7.32 m wide.
 - Easy, medium and hard react after 0.35, 0.25 and 0.18 s and move at up to 2.5, 3.5 and 4.5 m/s, reached after 0.3 s - my own estimates for people, not measured ones. Medium needs about 1 s from the middle to a ball in a corner.
 - It still is not part of the training. The robot never saw it and does not know where it stands.
+
+## More power, longer flights
+- 80% of the kicks now start from 5 to 16.5 m (was 11.5), and top corners are asked for as far as a ball at 12.5 m/s can lift (was 10.5) - the ball now leaves at 14.5 m/s, which carries about 16.5 m through the air.
+- Sliding feet cost about twice as much (`foot_slip` -3, was -1.6) - the standing foot still slid 5 cm before contact.
