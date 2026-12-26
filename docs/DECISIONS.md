@@ -97,3 +97,8 @@ One line each: decision, then reason.
 - A reward for the chest over the ball and the standing foot beside it, within 0.08 s of contact (`--technique`) - asked for by the project's owner. The robot leaned back 21 degrees at contact and its standing ankle was 17 cm behind the ball. The recording it learned from leans back 14 degrees at that moment.
 - Wanted lean: 3 degrees back for low shots, 12 for top corners - skilled players lean back 13 degrees for low and 17 for high shots (Prassas et al. 1990, quoted in the review by Lees et al. 2010), and leaning back is said to cost ball speed (Orloff et al. 2008). A ball for the top corner has to rise, so there the chest cannot be fully over it.
 - Standing ankle 10 cm behind the ball's centre - that puts the toes about level with the ball. The research does not name a best distance, only "beside and behind", so this number is my choice.
+
+## Full-size goalkeeper
+- The test goalkeeper is now 1.88 m tall, reaches 2.4 m high, dives low and covers the whole goal - the old one had the robot's 1.32 m and could move 1.2 m to each side, which says nothing in a goal 7.32 m wide.
+- Easy, medium and hard react after 0.35, 0.25 and 0.18 s and move at up to 2.5, 3.5 and 4.5 m/s, reached after 0.3 s - my own estimates for people, not measured ones. Medium needs about 1 s from the middle to a ball in a corner.
+- It still is not part of the training. The robot never saw it and does not know where it stands.

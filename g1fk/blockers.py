@@ -12,11 +12,13 @@ import genesis as gs
 from . import core
 
 PLAYER_HALF = (0.08, 0.15, 0.66)  # half depth, width and height of a player, the 1.32 m of the robot
-GLOVE_HALF = (0.05, 0.12, 0.13)
+KEEPER_HALF = (0.12, 0.22, 0.94)  # a grown-up goalkeeper of 1.88 m, for the full-size goal
+GLOVE_HALF = (0.05, 0.14, 0.14)
 CONTACT = (0.01, 1.0)  # time constant and damping ratio: firm and dead, a football contact would let fast balls sink through
 AWAY = 30.0  # parking spot for wall players that are not used
 # Reaction delay (s) and top speed (m/s) of the keeper's body, and of its gloves relative to the body.
-KEEPERS = {"easy": (0.30, 1.2), "medium": (0.22, 2.0), "hard": (0.15, 3.0)}
+# My own estimates for people: "medium" needs about 1 s from the middle of the goal to a ball in a corner.
+KEEPERS = {"easy": (0.35, 2.5), "medium": (0.25, 3.5), "hard": (0.18, 4.5)}
 
 
 def keeper_level(text):
@@ -132,10 +134,11 @@ class Keeper(Blocker):
     project's own flight model. It never sees the aim point or anything later. Speed, acceleration and reach are limited.
     """
 
-    X, SHOULDER, REACH = -0.30, 0.95, 0.60  # in front of the line; shoulder height; shoulder to gloves
+    X, REACH = -0.30, 0.90  # in front of the line; shoulder to gloves, 2.4 m above the ground at full stretch
+    SHOULDER, LOWEST, READY = 1.50, 0.50, 1.10  # shoulder height standing, when diving low, and crouched while waiting
 
     def __init__(self, scene, delay, speed):
-        self.delay, self.speed, self.accel = delay, speed, speed / 0.2  # top speed after 0.2 s
+        self.delay, self.speed, self.accel = delay, speed, speed / 0.3  # top speed after 0.3 s
         self.bodies = [_body(scene, "keeper"), _body(scene, "gloves")]
 
     def build(self, k):
@@ -154,6 +157,7 @@ class Keeper(Blocker):
         self.reach, self.v_reach = torch.zeros(n, 2, device=d), torch.zeros(n, 2, device=d)  # gloves from shoulder, y z
         self.goal_y, self.goal_reach = torch.zeros(n, 1, device=d), torch.zeros(n, 2, device=d)
         self.rest = torch.tensor([0.0, -0.35], device=d)
+        self.shoulder, self.v_shoulder = torch.full((n, 1), self.READY, device=d), torch.zeros(n, 1, device=d)
         self.reacting = torch.zeros_like(self.touched)
 
     def reset(self, ids, ball, target):
@@ -162,10 +166,11 @@ class Keeper(Blocker):
         # Start on the bisector of the shooting angle, like a real keeper.
         lines = [torch.stack((-ball[:, 0], s * GOAL_WIDTH / 2 - ball[:, 1]), -1) for s in (-1, 1)]
         mid = sum(v / v.norm(dim=-1, keepdim=True) for v in lines)
-        self.y[ids] = (ball[:, 1] + (self.X - ball[:, 0]) * mid[:, 1] / mid[:, 0])[:, None].clamp(-1.1, 1.1)
+        self.y[ids] = (ball[:, 1] + (self.X - ball[:, 0]) * mid[:, 1] / mid[:, 0])[:, None].clamp(0.8 - GOAL_WIDTH / 2, GOAL_WIDTH / 2 - 0.8)
         self.goal_y[ids], self.vy[ids], self.v_reach[ids] = self.y[ids], 0.0, 0.0
         self.reach[ids], self.goal_reach[ids], self.touched[ids] = self.rest, self.rest, False
         self.reacting[ids] = False
+        self.shoulder[ids], self.v_shoulder[ids] = self.READY, 0.0
         still = torch.zeros(len(ids), 9, device=ball.device)
         still[:, :3] = ball
         self.seen[:, ids] = still
@@ -177,11 +182,13 @@ class Keeper(Blocker):
         zero, y = torch.zeros_like(a), self.y[:, 0]
         self.angle = a
         self.poses[:, 0] = torch.stack((zero + self.X, y, zero, zero + 1, zero, zero, zero), -1)
-        self.poses[:, 1] = torch.stack((zero + self.X - 0.14, y + self.reach[:, 0], self.SHOULDER + self.reach[:, 1],
+        self.poses[:, 1] = torch.stack((zero + self.X - 0.14, y + self.reach[:, 0], self.shoulder[:, 0] + self.reach[:, 1],
                                         (a / 2).cos(), (a / 2).sin(), zero, zero), -1)
 
     def _decide(self, old):
         """Aim for the predicted crossing of the plane of the gloves, from what was visible a delay ago."""
+        from .scene import GOAL_WIDTH
+
         moving = old[:, 3:6].norm(dim=-1) > 0.5
         ids = moving.nonzero(as_tuple=True)[0]
         if len(ids) == 0:
@@ -190,7 +197,8 @@ class Keeper(Blocker):
         pos[:, 0] -= self.X - 0.14
         y, z, _, hit = self.predict(pos, old[ids, 3:6], old[ids, 6:9])
         ids, y, z = ids[hit], y[hit], z[hit]
-        self.goal_y[ids] = y[:, None].clamp(-1.2, 1.2)
+        side = GOAL_WIDTH / 2 - 0.4
+        self.goal_y[ids] = y[:, None].clamp(-side, side)
         self.goal_reach[ids] = torch.stack((y, z), -1)  # absolute, made relative to the moving shoulder in advance()
         self.reacting[ids] = True
 
@@ -198,8 +206,8 @@ class Keeper(Blocker):
         k, slot = self.k, self.tick % (self.memory + 1)
         ball = k.ball.get_pos()
         self.seen[slot] = torch.cat((ball, k.ball.get_vel(), k.ball.get_ang()), -1)
-        self.touched |= box_gap(ball, self.poses[:, 0, :3] + torch.tensor([0, 0, PLAYER_HALF[2]], device=ball.device),
-                                PLAYER_HALF) < 0.13
+        self.touched |= box_gap(ball, self.poses[:, 0, :3] + torch.tensor([0, 0, KEEPER_HALF[2]], device=ball.device),
+                                KEEPER_HALF) < 0.13
         self.touched |= box_gap(ball, self.poses[:, 1, :3], GLOVE_HALF, self.angle) < 0.13
         if self.tick % max(1, round(0.02 / self.dt)) == 0:
             self._decide(self.seen[(slot + 1) % (self.memory + 1)])
@@ -211,11 +219,13 @@ class Keeper(Blocker):
     def advance(self):
         """Moves body and gloves one substep, within their limits."""
         self.y, self.vy = chase(self.y, self.vy, self.goal_y, self.speed, self.accel, self.dt)
-        shoulder = torch.cat((self.y, torch.full_like(self.y, self.SHOULDER)), -1)
+        height = torch.where(self.reacting[:, None], self.goal_reach[:, 1:].clamp(self.LOWEST, self.SHOULDER), self.READY)
+        self.shoulder, self.v_shoulder = chase(self.shoulder, self.v_shoulder, height, self.speed, self.accel, self.dt)
+        shoulder = torch.cat((self.y, self.shoulder), -1)
         want = torch.where(self.reacting[:, None], self.goal_reach - shoulder, self.rest)
         want = want * (self.REACH / want.norm(dim=-1, keepdim=True).clamp_min(1e-6)).clamp_max(1.0)
-        want[:, 1] = want[:, 1].clamp_min(0.15 - self.SHOULDER)
+        want[:, 1] = torch.maximum(want[:, 1], 0.15 - self.shoulder[:, 0])
         self.reach, self.v_reach = chase(self.reach, self.v_reach, want, self.speed, self.accel, self.dt)
         self.reach = self.reach * (self.REACH / self.reach.norm(dim=-1, keepdim=True).clamp_min(1e-6)).clamp_max(1.0)
         self._pose()
-        self.moved = bool(((self.vy.abs() > 1e-4).any() | (self.v_reach.abs() > 1e-4).any()).item())
+        self.moved = bool(((self.vy.abs() > 1e-4).any() | (self.v_shoulder.abs() > 1e-4).any() | (self.v_reach.abs() > 1e-4).any()).item())

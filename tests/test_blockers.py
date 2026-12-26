@@ -82,7 +82,7 @@ def scored(path):
 def test_keeper_saves_what_it_can_reach(field):
     # Straight at the body, and beside it slowly enough (0.5 s of flight, 0.2 s of it lost to reacting) to get there.
     # Then all four corners at 12 m/s, with 0.13 s left to move: out of reach.
-    aim = [(0, 0.6), (0.1, 1.0), (0.35, 0.3), (-0.35, 0.9), (1.15, 1.6), (-1.15, 1.6), (1.15, 0.2), (-1.15, 0.2)]
+    aim = [(0, 0.6), (0.1, 1.0), (0.35, 0.3), (-0.35, 0.9), (3.3, 2.1), (-3.3, 2.1), (3.3, 0.2), (-3.3, 0.2)]
     path, (y, reach) = shoot(field, (-4.0, 0.0), aim, speed=torch.tensor([8.0] * 4 + [12.0] * 4))
     goal, touched = scored(path), field.keeper.touched
     print("goal", goal.tolist(), "touched", touched.tolist())
@@ -91,14 +91,35 @@ def test_keeper_saves_what_it_can_reach(field):
 
 
 def test_keeper_motion(field):
+    DT = field.keeper.dt  # the substep, finer than the 5 ms above
     aim = [(s * a, z) for s in (-1, 1) for a, z in ((0.5, 0.3), (0.9, 0.3), (0.9, 1.5), (1.2, 0.8))]
     _, (y, reach) = shoot(field, (-5.0, 0.0), aim, speed=8.0)
     delay = round(0.2 / DT)
     assert (y[:delay] - y[0]).abs().max() < 1e-4 and (reach[:delay] - reach[0]).abs().max() < 1e-4  # still reacting
     v = (y[1:] - y[:-1]) / DT
-    assert v.abs().max() <= 2.0 + 1e-2 and (v[1:] - v[:-1]).abs().max() / DT <= 10.0 + 0.5
+    assert v.abs().max() <= 2.0 + 1e-2 and (v[1:] - v[:-1]).abs().max() / DT <= 2.0 / 0.3 + 0.5
     assert reach.norm(dim=-1).max() <= Keeper.REACH + 1e-4
     assert y[-1, :4].max() < 0 < y[-1, 4:].min()  # it went the right way
+
+
+def test_keeper_reaches_every_corner_when_the_ball_is_slow(field):
+    """It must cover the whole goal, high and low: with a late, slow ball only its limits of reach count."""
+    from g1fk.scene import GOAL_HEIGHT, GOAL_WIDTH
+
+    DT = field.keeper.dt
+    side, high = GOAL_WIDTH / 2 - 0.3, GOAL_HEIGHT - 0.3
+    aim = [(s * side, z) for s in (-1, 1) for z in (0.15, 0.8, 1.5, high)]
+    for keeper in [field.keeper]:
+        keeper.reset(torch.arange(8), torch.tensor([[-11.0, 0.0, 0.11]]).repeat(8, 1), None)
+        keeper.goal_y[:] = torch.tensor([[y] for y, _ in aim]).clamp(0.4 - GOAL_WIDTH / 2, GOAL_WIDTH / 2 - 0.4)
+        keeper.goal_reach[:], keeper.reacting[:] = torch.tensor(aim), True
+        for i in range(round(2.2 / DT)):
+            keeper.advance()
+            if i == round(0.75 / DT):
+                early = (keeper.poses[:, 1, 1:3] - torch.tensor(aim)).norm(dim=-1)
+        late = (keeper.poses[:, 1, 1:3] - torch.tensor(aim)).norm(dim=-1)
+    print("gloves to corner after 0.75 s", [round(v, 2) for v in early.tolist()], "after 2.2 s", [round(v, 2) for v in late.tolist()])
+    assert late.max() < 0.1 and early.min() > 0.3  # this one runs at 2 m/s
 
 
 def test_wall_blocks_only_its_side(field):
