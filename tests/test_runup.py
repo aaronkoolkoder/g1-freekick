@@ -91,7 +91,7 @@ def test_backswing_needs_a_planted_foot_and_early_kicks_earn_nothing(env):
 def test_episode_clock(env):
     start(env, 1.0)
     obs = env.get_observations()["policy"]
-    assert env.lead == 82 and env.max_episode_length == 282
+    assert env.lead == 82 and env.max_episode_length == 342  # 4 s of kick and 1.2 s for long shots
     assert torch.allclose(obs[:, 88], torch.full((N,), 1 + 82 / 200))  # time left on the clock of the standing kick
 
 

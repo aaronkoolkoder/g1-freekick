@@ -201,3 +201,16 @@ What was learned:
 - **The full swing first went past the ball.** All 36 recorded kicks of `mimic4` missed it and fell. Ending an attempt that does not send the ball off fixed that within 5 minutes.
 - **The strike is realistic.** After 15 minutes of `strike`, over 512 kicks: 10 ms contact, ball 7.1 m/s from a boot at 7.9 m/s, motors within their torque and speed limits.
 - **It fell once the training attempts would have ended.** They stopped 2 s after the kick, so standing longer was never practised. The next run goes on to the end of the episode.
+
+## Run 15: `aim`
+
+| | |
+|---|---|
+| Setup | Continued from `strike`: attempts last until 3.6 s after the kick, full reward for aiming, targets raised step by step towards the top corners, randomised physics |
+| Length | 56.0 min, 632,301 attempts, 146.7 M steps. Stopped by hand to move to a full-size goal |
+| Result | After 25 min 36 of 36 recorded kicks were goals without a fall, at about 9 m/s. At the end 88% of the training kicks were goals, 45% of those aimed at a high corner, with the height at 100% of the top corner |
+
+What was learned:
+
+- **Practising the whole time after the kick fixed the falls.** 29 of 36 kicks ended in a fall before, none after 25 minutes.
+- **The movement stayed human while it learned to aim.** The rewards for following the recording rose during the run.

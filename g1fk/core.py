@@ -52,7 +52,8 @@ DAWDLE_AFTER = 1.6  # s allowed before the ball has to be kicked
 GRAVITY = 9.81
 MAGNUS_MAX = 0.35
 FLIGHT_DT = 0.01
-FLIGHT_STEPS = 400
+FLIGHT_STEPS = 550
+SPIN_DECEL = 7.3  # rad/s^2, sidespin lost while the ball is on the ground
 
 
 def rotate_inverse(q, v):
@@ -91,7 +92,7 @@ def compute_obs(base_pos, base_quat, base_ang, q, dq, default_q, last_action, ba
 
 
 def predict_crossing(pos, vel, ang, air_over_mass=0.05304, restitution=0.58, friction=0.6, roll_decel=0.81,
-                     radius=0.11):
+                     radius=0.11, spin_decel=SPIN_DECEL):
     """Integrate each ball until it reaches the goal line.
 
     In the air: gravity, quadratic drag and the curl of a spinning ball. On the
@@ -117,6 +118,10 @@ def predict_crossing(pos, vel, ang, air_over_mass=0.05304, restitution=0.58, fri
         nvx = vx * keep + m * (ux * vz - radius * wz * vy)
         nvy = vy * keep + m * (radius * wz * vx + uy * vz)
         nvz = torch.where(ground, 0.0, vz * keep - FLIGHT_DT * GRAVITY - m * (uy * vy + ux * vx))
+        # On the ground the simulator's contact lets the curl push the ball sideways without spinning it up first.
+        ux = ux + torch.where(ground, -m * radius * wz * vy, 0.0)
+        uy = uy + torch.where(ground, m * radius * wz * vx, 0.0)
+        wz = torch.where(ground, wz.sign() * (wz.abs() - spin_decel * FLIGHT_DT).clamp_min(0.0), wz)
         # Ground friction acts against the slip velocity s; a hollow sphere stops slipping after dv = 2/5 |s|.
         sx, sy = nvx - ux, nvy - uy
         slip = (sx * sx + sy * sy).sqrt()

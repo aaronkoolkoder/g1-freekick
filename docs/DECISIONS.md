@@ -77,3 +77,10 @@ One line each: decision, then reason.
 - The recording does not wait for the ball when there is a run-up - waiting paid the robot for freezing beside the ball.
 - The recorded swing is lifted so that the boot passes about 4 cm above the ground - the robot's leg is not that of the person, and copied exactly its toe went 5 mm into the ground 0.04 s before contact and stopped the swing. With that fixed and the body held on the recorded path, the leg's motors reach 6 to 7 m/s at the foot, about the speed of the recording (6.6 m/s), within their limits.
 - A run-up attempt ends when the swing has not sent the ball off at a set speed 0.14 s after contact was due - once the full swing was learned, the foot went past the ball, probably because hitting it pushes the foot off the recorded path.
+
+## Full-size goal
+- The goal is now 7.32 x 2.44 m, a real one, instead of 2.6 x 1.8 m - asked for by the project's owner. All results up to run 15 belong to the small goal.
+- Kicks from 5 to 16.5 m, the edge of a full-size penalty area - the G1 sends the ball off at 9 to 10 m/s. At 9.7 m/s the ball flies in from about 8 m, bounces in from about 12 m and only just rolls in from 16.5 to 18 m (core.predict_crossing). Real free kicks from 20 to 25 m, or over a wall 9.15 m away, are out of its reach. More power would need motors the G1 does not have.
+- Beyond 9 m the aim points lie low - no shot this robot can take arrives high from there.
+- Sidespin fades on the ground by about 7 rad/s each second - it never faded before, because the solver's torsional friction hardly acts on a rolling ball. The rate rests on an assumed contact radius of 1.5 cm.
+- The shot prediction follows the simulator's rolling ball more closely - its curl on the ground was 0.6 times that of the simulator, which put long shots 26 cm off on average.

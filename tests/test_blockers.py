@@ -73,7 +73,9 @@ def shoot(k, start, aim, speed=9.0, wall=False):
 
 
 def scored(path):
-    inside = (path[..., 0] > 0.05) & (path[..., 0] < 0.8) & (path[..., 1].abs() < 1.3) & (path[..., 2] < 1.8)
+    from g1fk.scene import GOAL_HEIGHT, GOAL_WIDTH
+
+    inside = (path[..., 0] > 0.05) & (path[..., 0] < 0.8) & (path[..., 1].abs() < GOAL_WIDTH / 2) & (path[..., 2] < GOAL_HEIGHT)
     return inside.any(0)
 
 
@@ -100,9 +102,11 @@ def test_keeper_motion(field):
 
 
 def test_wall_blocks_only_its_side(field):
+    from g1fk.scene import GOAL_WIDTH
+
     # 10 degrees to the left: the near post is at y > 0. Low shots there hit the wall, far-post shots pass it.
     a, d = math.radians(10), 4.5
-    aim = [(1.0, 0.4), (0.8, 0.4), (1.1, 0.6), (0.9, 0.3), (-1.0, 0.4), (-0.8, 0.4), (-1.1, 0.6), (-0.9, 0.3)]
+    aim = [(s * (GOAL_WIDTH / 2 - a), z) for s in (1, -1) for a, z in ((0.3, 0.4), (0.5, 0.4), (0.2, 0.6), (0.4, 0.3))]
     path, _ = shoot(field, (-d * math.cos(a), d * math.sin(a)), aim, speed=10.0, wall=True)
     print("wall touched", field.wall.touched.tolist(), "covers", field.wall.covers.tolist())
     assert field.wall.touched[:4].all() and field.wall.covers[:4].all() and not scored(path)[:4].any()

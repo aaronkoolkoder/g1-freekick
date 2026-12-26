@@ -109,14 +109,14 @@ def add_props(scene):
     """Adds the set to a Genesis scene. Returns the football skin and target ring, which the renderer moves itself."""
     import genesis as gs
 
-    from .scene import BALL_RADIUS
+    from .scene import BALL_RADIUS, GOAL_WIDTH
 
     image = lambda p: gs.surfaces.Rough(diffuse_texture=gs.textures.ImageTexture(image_path=str(p)), double_sided=True)
     mesh = lambda p, surface, fixed=True: scene.add_entity(
         gs.morphs.Mesh(file=str(p), fixed=fixed, collision=False, convexify=False, decimate=False), surface=surface)
     mesh(_textured("walls.obj", *_walls()), image(_grid("wall.png", WALL, (92, 92, 96))))
     plain = {}
-    for name, m in (("line", _box((0.05, 2.6, 0.004), (0, 0, 0.002))), ("net", _net()),
+    for name, m in (("line", _box((0.1, GOAL_WIDTH, 0.004), (0, 0, 0.002))), ("net", _net()),
                     ("ring", trimesh.creation.torus(0.13, 0.012))):
         plain[name] = OUT / f"{name}.obj"
         m.export(plain[name])

@@ -4,7 +4,8 @@
 
 namespace {
 constexpr float kDt = 0.01f, kGravity = 9.81f, kMagnusMax = 0.35f;
-constexpr int kSteps = 400;
+constexpr int kSteps = 550;
+constexpr float kSpinDecel = 7.3f;
 
 __global__ void flight(const float* __restrict__ pos, const float* __restrict__ vel, const float* __restrict__ ang,
                        int n, FlightParams c, float* __restrict__ out_y, float* __restrict__ out_z,
@@ -14,7 +15,7 @@ __global__ void flight(const float* __restrict__ pos, const float* __restrict__ 
     float px = pos[3 * i], py = pos[3 * i + 1], pz = pos[3 * i + 2];
     float vx = vel[3 * i], vy = vel[3 * i + 1], vz = vel[3 * i + 2];
     float ux = ang[3 * i + 1] * c.radius, uy = -ang[3 * i] * c.radius;  // surface speed from spin
-    const float rwz = ang[3 * i + 2] * c.radius;
+    float rwz = ang[3 * i + 2] * c.radius;
     float t = 0.0f;
     bool hit = px >= 0.0f;
     const float slip_dv = c.friction * kGravity * kDt;
@@ -29,6 +30,11 @@ __global__ void flight(const float* __restrict__ pos, const float* __restrict__ 
         vx = ox * keep + m * (ux * oz - rwz * oy);
         vy = oy * keep + m * (rwz * ox + uy * oz);
         vz = ground ? 0.0f : oz * keep - kDt * kGravity - m * (uy * oy + ux * ox);
+        if (ground) {  // curl pushes a ball on the ground sideways without spinning it up first, and its sidespin fades
+            ux -= m * rwz * oy;
+            uy += m * rwz * ox;
+            rwz = copysignf(fmaxf(fabsf(rwz) - kSpinDecel * kDt * c.radius, 0.0f), rwz);
+        }
         const bool bounce = !ground && pz + kDt * vz < c.radius && vz < 0.0f;
         if (ground || bounce) {
             const float grip = ground ? slip_dv : -c.friction * (1.0f + c.restitution) * vz;

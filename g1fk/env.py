@@ -30,9 +30,10 @@ DEFAULTS = dict(
     flow=0.0,  # weight of the rewards for one continuous kick, see flow.py
     settle_s=2.0,  # keep balancing this long after the kick before the episode may end
     action_scale=0.25,
-    dist_min=2.0,
-    dist_max=8.0,
-    angle_max=60.0,  # degrees
+    dist_min=5.0,
+    dist_max=16.5,  # the edge of a full-size penalty area, about as far as this robot's ball can still roll in
+    angle_max=45.0,  # degrees
+    extra_s=1.2,  # added to the episode for long shots; the clock the policy sees stays at 0
     far_bias=1.0,  # below 1: more long shots, where the ball has time to curl
     inswing_share=0.5,  # share aimed at the right post, where a right foot's inside curl brings the ball in
     level=0.0,  # curriculum level: 0 = close and centred, 1 = the full range
@@ -47,11 +48,12 @@ DEFAULTS = dict(
     stand_noise=0.04,
     yaw_noise=0.12,
     joint_noise=0.06,
-    target_y=(0.70, 1.05),  # aim points sit near a post; the inside of the post is at 1.3 m
+    target_y=(2.5, 3.3),  # aim points sit near a post; the inside of the post is at 3.66 m
     target_z=(0.15, 0.5),  # low aim points
-    top_z=1.45,  # centre of the ball for the top corners, 0.24 m under the bar
+    top_z=2.15,  # centre of the ball for the top corners, 0.29 m under the bar
     top_share=0.5,  # share of kicks aimed at a top corner
-    top_speed=8.2,  # m/s, a top corner is only asked for where a shot this fast can reach it
+    ground_from=9.0,  # m, from here on shots are asked to arrive along the ground
+    top_speed=8.7,  # m/s, a top corner is only asked for where a shot this fast can reach it
     top_promote_at=0.30,
     top_demote_at=0.10,
     loft=0.0,  # curriculum for the height of the top aim points
@@ -76,7 +78,7 @@ class FreeKickEnv:
             assert "path" in self.style.data, "the run-up needs a reference made with --runup"
             self.lead = round((-self.style.t0 - style.CONTACT_AT) / self.dt)
         self.kick_length = math.ceil(self.cfg["episode_s"] / self.dt)
-        self.max_episode_length = self.kick_length + self.lead
+        self.max_episode_length = self.kick_length + self.lead + round(self.cfg["extra_s"] / self.dt)
         self.kernels = kernels  # module with compute_obs / compute_rewards / predict_crossing, default PyTorch
         self.ops = kernels or core
         self.k = KickScene(num_envs, **(scene_kwargs or {}))
@@ -166,6 +168,7 @@ class FreeKickEnv:
         if target is None:
             side = torch.where(torch.rand(n, device=self.device) < c["inswing_share"], -1.0, 1.0)
             z = self._rand(n, *c["target_z"])
+            z = torch.where(spot[:, 0] > c["ground_from"], self._rand(n, BALL_RADIUS, 0.3), z)
             # Highest point a ball at top_speed can reach at this distance, without drag.
             v2, x = c["top_speed"] ** 2, spot[:, 0]
             reach = BALL_RADIUS + v2 / (2 * core.GRAVITY) - core.GRAVITY * x * x / (2 * v2)
@@ -391,7 +394,7 @@ class FreeKickEnv:
         self.cross_err = torch.where(crossed, (at - self.target).norm(dim=-1), self.cross_err)
         scored = crossed & inside & ~self.touched_body
         self.goal |= scored
-        out = (self.ball_pos[:, 1].abs() > 10.0) | (self.ball_pos[:, 0] < -11.0)
+        out = (self.ball_pos[:, 1].abs() > 20.0) | (self.ball_pos[:, 0] < -self.cfg["dist_max"] - 3.0)
         stopped = self.kicked & (speed < 0.05) & (step - self.kick_step > 10)
         self.resolved |= crossed | out | stopped
         up = 1 - 2 * (self.base_quat[:, 1] ** 2 + self.base_quat[:, 2] ** 2)
@@ -403,7 +406,7 @@ class FreeKickEnv:
                     backswing=((self.back - 0.46) / 0.25).clamp(0.0, 1.0))
 
     def get_observations(self):
-        time_left = 1.0 - (self.episode_length_buf - self.lead) / self.kick_length  # above 1 during a run-up
+        time_left = (1.0 - (self.episode_length_buf - self.lead) / self.kick_length).clamp_min(0.0)  # above 1 during a run-up
         obs = self.ops.compute_obs(self.base_pos, self.base_quat, self.base_ang, self.q, self.dq, self.k.default_q,
                                    self.last_actions, self.ball_pos, self.ball_vel, self.foot_pos, self.target,
                                    time_left, self.kicked)

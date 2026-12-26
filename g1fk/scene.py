@@ -18,12 +18,13 @@ ROLLING_FRICTION = 0.0187  # m, rolls 7.3 m in FIFA's ramp test (4-8 m allowed)
 # gains energy, with 8 single bounces scatter between 0.63 and 1.0 m with the moment of impact, with 16 between 0.69 and 0.86 m.
 BALL_CONTACT = (0.023, 0.16)
 FULL_TORQUE_UNTIL = 0.5  # share of a motor's top speed up to which it gives full torque; from there it falls to zero at top speed
+SPIN_FRICTION = 0.006  # m, 2/3 of friction times an assumed 1.5 cm contact radius: sidespin fades by about 7 rad/s each second on the ground
 MAGNUS_MAX = 0.35  # cap on the lift coefficient; below it the coefficient equals the spin ratio r w / v
 BALL_AIR = 0.5 * 1.2 * np.pi * BALL_RADIUS**2  # 0.5 rho A, so drag = BALL_AIR Cd v^2
-GOAL_WIDTH = 2.6  # inside of the posts
-GOAL_HEIGHT = 1.8  # underside of the crossbar
-POST_RADIUS = 0.04
-GOAL_DEPTH = 0.9
+GOAL_WIDTH = 7.32  # inside of the posts, a full-size goal
+GOAL_HEIGHT = 2.44  # underside of the crossbar
+POST_RADIUS = 0.06
+GOAL_DEPTH = 2.0
 
 GROUND, BALL_SIDE, BODY = 1, 2, 8  # collision bits, see scripts/build_robot.py
 
@@ -207,12 +208,16 @@ class KickScene:
         surface = BALL_RADIUS * spin.norm(dim=-1, keepdim=True)
         cl_over_ratio = (MAGNUS_MAX * speed / surface.clamp_min(1e-3)).clamp_max(1.0)
         force = BALL_AIR * (-drag_coefficient(speed) * speed * v + BALL_RADIUS * cl_over_ratio * cross)
+        # Turf brakes sidespin. The solver's torsional friction hardly acts on a rolling ball, so it is added here.
+        down = (self.ball.get_pos()[:, 2:] < BALL_RADIUS + 0.01) & (v[:, 2:].abs() < 0.3)
+        torque = torch.zeros_like(force)
+        torque[:, 2:] = -SPIN_FRICTION * BALL_MASS * 9.81 * down * spin[:, 2:].clamp(-1.0, 1.0)
         for _ in range(self.inner):
             for b in self.blockers:
                 b.before_substep()
             if self.goal_q is not None:
                 self._motors()
-            self.scene.sim.rigid_solver.apply_links_external_wrench(force[:, None], links_idx=[self.ball.base_link_idx])
+            self.scene.sim.rigid_solver.apply_links_external_wrench(force[:, None], torque[:, None], links_idx=[self.ball.base_link_idx])
             self.scene.step()
             if self.on_substep:
                 self.on_substep()
