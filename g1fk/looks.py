@@ -1,4 +1,4 @@
-"""Visual-only set for rendering: a dark gridded room, a goal net, a panelled football and a target ring."""
+"""Visual-only set for rendering: a dark gridded room with the lines of a football pitch, a goal net, a panelled football and a target ring."""
 import os
 from pathlib import Path
 
@@ -8,7 +8,9 @@ from PIL import Image
 
 OUT = Path(__file__).resolve().parent.parent / "renders" / "props" / os.environ.get("G1FK_PROPS", "")  # one folder per render process
 FLOOR, WALL, LINE = (44, 44, 46), (62, 62, 65), (84, 84, 88)
-ROOM = (-24.0, 7.0, -17.0, 17.0, 6.0)  # x min, x max, y min, y max, height
+ROOM = (-39.0, 9.0, -38.0, 38.0, 6.0)  # x min, x max, y min, y max, height
+LINE_WIDTH, PITCH_WIDTH = 0.12, 68.0  # m; the lines must be as wide as the posts
+GOAL_AREA, PENALTY_AREA, PENALTY_SPOT, ARC_RADIUS = 5.5, 16.5, 11.0, 9.15  # m from the goal line; the arc is centred on the spot
 
 
 def _grid(name, base, line, px=1024, cells=2):
@@ -82,6 +84,37 @@ def _bar(a, b, r):
     return trimesh.creation.cylinder(r, segment=[a, b], sections=4)
 
 
+def _arc(centre, radius, start, stop, width, top):
+    """Flat curved line of the given width around `centre`, from angle `start` to `stop` in rad."""
+    a = np.linspace(start, stop, max(2, round(abs(stop - start) * radius / 0.1)))
+    ring = lambda r: np.column_stack((centre[0] + r * np.cos(a), centre[1] + r * np.sin(a), np.full(len(a), top)))
+    i, n = np.arange(len(a) - 1), len(a)
+    faces = np.concatenate((np.stack((i, i + n, i + n + 1), -1), np.stack((i, i + n + 1, i + 1), -1)))
+    return trimesh.Trimesh(np.vstack((ring(radius - width / 2), ring(radius + width / 2))), faces, process=False)
+
+
+def pitch_lines(top=0.004):
+    """Markings of the attacking end of a 68 m wide pitch, measured as in the Laws of the Game: to the outside of each line."""
+    from .scene import GOAL_WIDTH
+
+    w, wide, parts = LINE_WIDTH, PITCH_WIDTH / 2, []
+    line = lambda x0, x1, y0, y1: parts.append(_box((x1 - x0, y1 - y0, top), ((x0 + x1) / 2, (y0 + y1) / 2, top / 2)))
+    # The goal is modelled with its posts centred on x = 0, so the goal line is too.
+    line(-w / 2, w / 2, -wide, wide)
+    for depth, half in ((GOAL_AREA, GOAL_WIDTH / 2 + GOAL_AREA), (PENALTY_AREA, GOAL_WIDTH / 2 + PENALTY_AREA)):
+        line(-depth, -depth + w, -half, half)
+        for y in (-half, half - w):
+            line(-depth, 0, y, y + w)
+    for y in (-wide, wide - w):
+        line(ROOM[0], 0, y, y + w)
+    parts.append(trimesh.creation.cylinder(w, top, transform=trimesh.transformations.translation_matrix((-PENALTY_SPOT, 0, top / 2))))
+    out = np.arccos((PENALTY_AREA - PENALTY_SPOT) / ARC_RADIUS)
+    parts.append(_arc((-PENALTY_SPOT, 0), ARC_RADIUS - w / 2, np.pi - out, np.pi + out, w, top))
+    for s in (-1, 1):
+        parts.append(_arc((0, s * wide), 1 - w / 2, np.pi, np.pi + s * np.pi / 2, w, top))
+    return trimesh.util.concatenate(parts)
+
+
 def _net():
     from .scene import GOAL_DEPTH, GOAL_HEIGHT, GOAL_WIDTH
 
@@ -109,18 +142,18 @@ def add_props(scene):
     """Adds the set to a Genesis scene. Returns the football skin and target ring, which the renderer moves itself."""
     import genesis as gs
 
-    from .scene import BALL_RADIUS, GOAL_WIDTH
+    from .scene import BALL_RADIUS
 
     image = lambda p: gs.surfaces.Rough(diffuse_texture=gs.textures.ImageTexture(image_path=str(p)), double_sided=True)
     mesh = lambda p, surface, fixed=True: scene.add_entity(
         gs.morphs.Mesh(file=str(p), fixed=fixed, collision=False, convexify=False, decimate=False), surface=surface)
     mesh(_textured("walls.obj", *_walls()), image(_grid("wall.png", WALL, (92, 92, 96))))
     plain = {}
-    for name, m in (("line", _box((0.1, GOAL_WIDTH, 0.004), (0, 0, 0.002))), ("net", _net()),
+    for name, m in (("lines", pitch_lines()), ("net", _net()),
                     ("ring", trimesh.creation.torus(0.13, 0.012))):
         plain[name] = OUT / f"{name}.obj"
         m.export(plain[name])
-    mesh(plain["line"], gs.surfaces.Rough(color=(0.8, 0.8, 0.8)))
+    mesh(plain["lines"], gs.surfaces.Rough(color=(0.8, 0.8, 0.8), double_sided=True))
     mesh(plain["net"], gs.surfaces.Rough(color=(0.42, 0.42, 0.44)))
     ring = mesh(plain["ring"], gs.surfaces.Emission(color=(1.0, 0.38, 0.12)), fixed=False)
     ball = mesh(_textured("football.obj", *_sphere(BALL_RADIUS)), image(_football()), fixed=False)

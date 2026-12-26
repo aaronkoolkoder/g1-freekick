@@ -4,7 +4,7 @@
 #   scripts/make_media.sh logs/final/final.pt                              # full set into media/
 #   MEDIA=/tmp/m scripts/make_media.sh POLICY --res 640 360 --stride 8     # quick check, extra options go to the renderer
 #
-# WORK is the scratch folder for the recording and single clips, EVAL an evaluation JSON for the closing card,
+# WORK is the scratch folder for the recording and single clips, EVAL the JSON of evaluate.py --set-pieces for the closing card,
 # RUNUP the reference motion for a policy trained with a run-up.
 set -eo pipefail
 cd "$(dirname "$0")/.."

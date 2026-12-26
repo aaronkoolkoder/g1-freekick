@@ -19,6 +19,7 @@ p.add_argument("--per-cell", type=int, default=200)
 p.add_argument("--num-envs", type=int, default=4096)
 p.add_argument("--distances", type=float, nargs="*", default=[5, 6, 8, 11, 14, 16.5, 18, 20])
 p.add_argument("--angles", type=float, nargs="*", default=[-45, -30, -15, 0, 15, 30, 45])
+p.add_argument("--set-pieces", action="store_true", help="free kicks from just outside the penalty area and penalties instead of the grid")
 p.add_argument("--randomize", action="store_true", help="random physics, control delay and sensor noise, as in training")
 p.add_argument("--runup", metavar="REFERENCE", help="for policies trained with a run-up: the reference made with make_reference.py --runup")
 p.add_argument("--wall", type=int, default=0, metavar="PLAYERS", help="defensive wall on the near-post side")
@@ -39,6 +40,8 @@ env = FreeKickEnv(a.num_envs, dict(style=a.runup, runup=bool(a.runup), full_shar
 env.auto_reset = False
 actor = load_actor(a.policy, env)
 cells = [(d, ang) for d in a.distances for ang in a.angles]
+if a.set_pieces:  # as many penalties as kicks from five of the free-kick spots
+    cells = [(d, ang) for d in (17, 18, 19, 20) for ang in (-10, 0, 10)] + [(d, ang) for d in (19, 20) for ang in (-28, -20, 20, 28)] + [(11, 0)] * 5
 todo = torch.arange(len(cells), device=gs.device).repeat(a.per_cell)
 table = torch.tensor([(d, math.radians(x)) for d, x in cells], device=gs.device)
 rows, extra = [], []
@@ -85,6 +88,13 @@ if extra:
         wall=a.wall, keeper=scene["keeper"], hit_wall=share(x[:, 0], x[:, 1]), goal_wall_in_line=share(goal, x[:, 2]),
         goal_wall_not_in_line=share(goal, x[:, 1] & ~x[:, 2]), keeper_touched=share(x[:, 3], every),
         saved=share(x[:, 3] & ~goal, every), goal_high=share(goal, x[:, 4]), goal_low=share(goal, ~x[:, 4]))
+if a.set_pieces:
+    mean = lambda cs: dict(attempts=sum(c["attempts"] for c in cs), **{k: sum(c[k] for c in cs) / len(cs) for k in ("goal", "air_goal", "fall", "ball_speed")})
+    result = dict(policy=a.policy, free_kicks=dict(**mean(out[:20]), cells=out[:20]), penalties=mean(out[20:]))
+    json.dump(result, open(a.out, "w"), indent=1)
+    for name in ("free_kicks", "penalties"):
+        print(name, " ".join(f"{k} {v:.4g}" for k, v in result[name].items() if k != "cells"))
+    raise SystemExit
 json.dump(result, open(a.out, "w"), indent=1)
 print(f"{len(r)} attempts, goal {100 * result['goal']:.1f}%, fall {100 * result['fall']:.1f}%")
 for key, v in result.get("opponents", {}).items():

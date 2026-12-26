@@ -16,10 +16,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-TITLES = {"close": "Close, 2.3 m", "center": "Centre, 8 m", "left_angle": "Left angle, 9 m at 30°",
-          "right_angle": "Right angle, 9 m at 30°", "long_range": "Free kick, 18 m",
-          "tight_angle": "Tight angle, 6 m at 45°", "top_corner": "Top corner target, 5.5 m", "top_corner_hit": "Top corner, 5.5 m"}
-VIEWS = ("behind", "side", "keeper", "overhead")
+TITLES = {"close": "Close, 2.3 m", "center": "Free kick, 18 m", "left_angle": "Free kick from the left, 19 m",
+          "right_angle": "Free kick from the right, 19 m", "long_range": "Free kick, 20 m",
+          "wide": "Free kick from wide left, 20 m", "top_corner": "Free kick at the top corner, 17 m",
+          "top_corner_hit": "Free kick into the top corner, 17 m", "penalty_left": "Penalty, 11 m", "penalty_right": "Penalty, 11 m"}
+VIEWS = ("behind", "side", "keeper", "overhead", "broadcast")
 FONT = "/usr/share/fonts/truetype/ubuntu/UbuntuSans[wdth,wght].ttf"
 ACCENT = (255, 122, 60)
 FOV = 45  # degrees, vertical
@@ -74,17 +75,23 @@ class Kicks:
         still = np.flatnonzero(np.diff(ball[c + 20:, 0]) / self.dt < 0.1)
         return c + 20 + int(still[0]) if len(still) else self.total - 1
 
+    def flew(self, e):
+        """Whether the ball crossed the line without touching the ground on the way."""
+        c, over = self.contact(e), self.decided(e)
+        return bool((self.k["ball"][e, c + 20:over, 2] > 0.13).all())
+
     def title(self, e, position):
         """A top corner is only claimed when this kick scored close to where it was aimed."""
         hit = position == "top_corner" and self.k["goal"][e] and self.k["error"][e] < HIT
         return TITLES[position + "_hit" if hit else position]
 
     def pick(self, misses):
-        """Best clean goal per position (closest to its target among the faster half), then some honest misses."""
+        """Best clean goal per position (through the air, closest to its target among the faster half), then some honest misses."""
         k, chosen = self.k, []
         for i, name in enumerate(self.names):
             here = k["position"] == i
             ids = np.flatnonzero(here & k["goal"] & self.stayed_up)
+            ids = np.array([e for e in ids if self.flew(e)] or ids, int)
             if len(ids):
                 fast = ids[k["speed"][ids] >= np.median(k["speed"][ids])]
                 chosen.append((name, name, int(fast[np.argmin(k["error"][fast])])))
@@ -197,6 +204,9 @@ def camera(view, ball, aim, res):
     if view == "side":  # from the side that sees into the goal mouth
         side = right if right[0] < 0.2 else -right
         return *fit(robot + goal, -(side - 0.45 * d) - 0.22 * z, z, res, (-0.95, 0.95, -0.85, 0.6)), z
+    if view == "broadcast":  # high up beside the kick, with the penalty area in view
+        area = [np.array([-x, y, 0.0]) for x in (0.0, 16.5) for y in (-12.0, 12.0)]
+        return *fit(robot + goal + area, 0.8 * d - 0.6 * right - 0.55 * z, z, res, (-0.95, 0.95, -0.92, 0.55)), z
     if view == "overhead":  # the shot runs from left to right
         y = np.array([0.0, 1.0, 0.0])
         return *fit(robot + goal, -z, y, res, (-0.95, 0.95, -0.92, 0.6)), y
@@ -272,7 +282,7 @@ def render(a, kicks, chosen):
     if "blockers" in kicks.k:
         opponents = dict(wall=int(kicks.k["wall"]), keeper=tuple(kicks.k["keeper"]) or None)
     scene = KickScene(1, visuals=True, randomizable=False, **opponents, cameras={
-        str(fov): dict(res=tuple(a.res), pos=(-6, 0, 2), lookat=(0, 0, 0.5), fov=fov, far=60.0) for fov in KEEPER_FOVS})
+        str(fov): dict(res=tuple(a.res), pos=(-6, 0, 2), lookat=(0, 0, 0.5), fov=fov, far=120.0) for fov in KEEPER_FOVS})
     k, dt = kicks.k, kicks.dt
     t = lambda x: torch.from_numpy(np.asarray(x, np.float32)[None]).to(gs.device)
     rendered, started = 0, time.time()

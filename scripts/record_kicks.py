@@ -15,13 +15,16 @@ import torch
 import genesis as gs
 
 POSITIONS = {  # name: (distance m, angle deg)
-    "center": (8.0, 0.0),
-    "left_angle": (9.0, 30.0),
-    "right_angle": (9.0, -30.0),
-    "long_range": (18.0, 0.0),
-    "tight_angle": (6.0, 45.0),
-    "top_corner": (5.5, 0.0),  # always asked for a top corner, both sides
+    "center": (18.0, 0.0),  # free kicks, all from outside the penalty area
+    "left_angle": (19.0, 20.0),
+    "right_angle": (19.0, -20.0),
+    "long_range": (20.0, 0.0),
+    "wide": (20.0, 30.0),
+    "top_corner": (17.0, 0.0),  # always asked for a top corner, both sides
+    "penalty_left": (11.0, 0.0),
+    "penalty_right": (11.0, 0.0),
 }
+SIDE = {"penalty_left": 1.0, "penalty_right": -1.0}  # aimed to this side, as the kicker sees it: left is +y
 
 
 class Net:
@@ -89,6 +92,12 @@ if __name__ == "__main__":
         y = side * (2.8 + 0.5 * torch.rand(len(ids), device=gs.device))
         env._reset(ids, spot=spots[ids], target=torch.stack((y, torch.full_like(y, a.top_z)), -1))
         env.high[ids] = True
+    for name in SIDE.keys() & POSITIONS.keys():
+        ids = (which == list(POSITIONS).index(name)).nonzero(as_tuple=True)[0]
+        target, high = env.target[ids].clone(), env.high[ids].clone()
+        target[:, 0] = SIDE[name] * target[:, 0].abs()
+        env._reset(ids, spot=spots[ids], target=target)
+        env.high[ids] = high
     env._refresh()
     robot, ball = [env.robot.get_qpos().cpu()], [env.ball.get_qpos().cpu()]
     # Brake before each substep: changing the state after one would clear the motor torques the rewards read.
