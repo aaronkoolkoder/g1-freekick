@@ -288,3 +288,23 @@ What was learned:
 What was learned:
 
 - **Exploration noise was the limit.** The small bonus for randomness had let it grow from 0.34 to 0.46. Sideways the shots followed the target almost exactly. In height they moved only half as far as the target did.
+
+## Run 22: `precise` (final policy)
+
+| | |
+|---|---|
+| Setup | Continued from `power` with exploration noise reset from 0.46 to 0.12 and no bonus for it, sensor errors of 0.005 instead of 0.02, top corners at most 2.0 m high |
+| Length | 119.9 min, 1,089,102 attempts, 284.3 M steps. Stopped by itself after 45 min without progress |
+| Result | 97.8% goals, 85.1% without a bounce, 0.07% falls over 11,200 test kicks from 5 to 20 m and up to 45 degrees to either side |
+| With random physics and delays | 93.8% goals, 76.8% without a bounce, 0.28% falls over 11,200 kicks |
+| Weakest | 14 m (95.3%). From 20 m only 57% fly in without a bounce |
+| Physics check | Boot 13.4 m/s, ball 14.7 m/s, contact 10 ms. No joint passes its top speed. The numbers are almost the same with 8 and 16 physics steps |
+
+Together with all the runs it builds on, the policy practised 5,703,226 kicks and 1.18 billion steps in 7.7 hours of training.
+
+What was learned:
+
+- **Lowering the noise helped more than more training.** Goals went from 84 to 97% within 40 minutes, and shots without a bounce from 18 m from 29 to 74%. Part of this may come from the slightly lower top corners. The learner had stopped improving because its own randomness hid the effect of
+  small corrections.
+- **The physics check had a mistake.** It stopped 2 s after the kick, before the longest shots arrived, and reported 86 to 88% goals. With whole episodes it agrees with the main test.
+- **Still not solved:** the standing foot slides 5 cm before contact and about 12 cm in total afterwards, and the chest stays about 31 cm behind the ball.

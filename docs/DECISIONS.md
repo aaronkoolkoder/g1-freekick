@@ -110,3 +110,9 @@ One line each: decision, then reason.
 ## Precision
 - A last phase with little exploration noise (0.12 instead of 0.46), no bonus for it, and sensor errors of 0.005 instead of 0.02 - height was the weak part of the aim. The ball missed by 6 to 12 cm sideways but by 20 to 37 cm in height (up to 12 m), and an error of 1 cm in where the boot meets the ball turns the shot by about 5 degrees. Smaller sensor errors make the policy less ready for a real robot.
 - Top-corner targets are now at most 2.0 m high instead of 2.15 - at 2.15 m the scatter put many balls over the bar, so the policy aimed lower than asked. Goal rates measured before and after this change are not strictly comparable.
+
+## Final measurements
+- The speed of the training loop was measured again with the settings of the last run (`--config`), 8,192 robots and 8 physics substeps - the older profile (4,096 robots, 4 substeps, no run-up) flattered the kernels, because cheaper physics makes their share larger.
+- The policy in `policies/` holds only the actor and its input scaling (0.9 MB instead of 5.2) - that is all it needs to play. Continuing the training needs a checkpoint of your own.
+- The highlight reel shows a well-aimed goal per position, two misses picked at random and one kick against the medium goalkeeper, and its last card gives the goal rate without a goalkeeper - so the picked kicks are not mistaken for the average.
+- Rings of equal width in the goal map - drawn to scale, the numbers at 5 and 6 m overlapped.

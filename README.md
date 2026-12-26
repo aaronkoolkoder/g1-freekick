@@ -1,98 +1,114 @@
 # g1-freekick
 
-TODO_FINAL: GIF of the best shot
+![The robot runs up and shoots into the top corner](media/freekick.gif)
 
 **A simulated Unitree G1 humanoid that learned to take football free kicks**, trained in
 [Genesis](https://github.com/Genesis-Embodied-AI/genesis-world) on one desktop GPU, with custom CUDA kernels in the training loop.
 
-The robot stands next to a still ball, 2 to 8 m from goal and up to 60° to either side. It is given a point near a post, low or in the
+The robot runs up to a still ball, 5 to 20 m from a full-size goal and up to 45° to either side. It is given a point near a post, low or in the
 top corner, and has to hit it and stay on its feet.
 
-The style of the kick is designed, and the movement is learned. The robot starts side-on to the shot, and separate rewards ask for a wind-up, the inside of the right
-boot and curl. How to move 23 joints to do that and still score came from millions of simulated kicks.
-TODO_FINAL: say whether the final policy also learned from a recorded human kick, with source and licence.
+**How it learned:** the run-up and the swing follow a recording of a human kick. Aiming, power, balance and hitting the ball were learned from 5.7 million simulated attempts.
+The recording comes from [RoboNaldo](https://github.com/OpenDriveLab/RoboNaldo) (OpenDriveLab, MIT licence) and is not part of this repository.
 
 **Hardware:** RTX 2080 Ti (11 GB), Ryzen 9 3950X, 64 GB RAM, Windows 11 with WSL2 (Ubuntu 24.04).
 
 ## Results
 
-TODO_FINAL: heatmap (docs/img/goal_heatmap.png)
+![Goals by position](docs/img/goal_heatmap.png)
 
-TODO_FINAL: table by distance, with goals, distance from the aim point, ball speed and falls (printed by `scripts/make_charts.py`)
+| Distance | Goals | Goals without a bounce | Distance from aim point | Ball speed | Falls |
+|---|---:|---:|---:|---:|---:|
+| 5 m | 99.7% | 98% | 20 cm | 13.2 m/s | 0.3% |
+| 6 m | 100.0% | 98% | 20 cm | 13.5 m/s | 0.0% |
+| 8 m | 99.9% | 96% | 23 cm | 14.0 m/s | 0.0% |
+| 11 m | 97.3% | 94% | 31 cm | 14.7 m/s | 0.2% |
+| 14 m | 95.3% | 90% | 42 cm | 15.4 m/s | 0.1% |
+| 16.5 m | 96.9% | 81% | 48 cm | 15.7 m/s | 0.0% |
+| 18 m | 96.0% | 67% | 51 cm | 16.0 m/s | 0.0% |
+| 20 m | 97.2% | 57% | 54 cm | 16.4 m/s | 0.0% |
+| **All** | **97.8%** | **85%** | | | **0.07%** |
 
 | | |
 |---|---|
-| Goals over the whole grid | TODO_FINAL |
-| Falls | TODO_FINAL |
-| Kicks in training | TODO_FINAL |
-| Training time | TODO_FINAL |
+| Test kicks | 11,200 (200 from each of 56 positions), no goalkeeper |
+| Kicks in training | 5,703,226 over all runs that led to this policy, 1,089,102 of them in the last run |
+| Training time | 7.7 hours in total, 2.0 hours for the last run |
+| With random ball mass, friction, motor strength, delays and sensor noise | 93.8% goals, 76.8% without a bounce, 0.28% falls |
 
-Every position gets 200 kicks at full-height aim points.
+"Distance from aim point" is the average over goals.
 
 ![Learning curves](docs/img/learning_curves.png)
 
-These are runs 6 to 9 of the [training log](docs/TRAINING_LOG.md). The rates include the random noise used for exploration. TODO_FINAL: add the later runs.
+These are the runs since the goal has its real size. The rates include the random noise used for exploration. The longest shots were added in `far` and the reward for shots without a bounce in `air`, so the curves do not
+measure the same task all the way through. Every run is described in the [training log](docs/TRAINING_LOG.md).
 
-**All results up to run 9 come from a simulation with too much grip between boot and ball** (friction 1.0, not the intended 0.6). That makes the ball easier to
-spin and steer. The later runs use the right value.
+**Against opponents.** The policy never saw a goalkeeper or a wall in training and does not know that they are there. 900 kicks each:
 
-**Against opponents.** The policy never saw a goalkeeper or a wall in training. An earlier policy (run 8, old friction) was tested against both, with 450 kicks each:
-
-| Opponent | All | 3 m | 4.5 m | 6 m |
+| Opponent | All | 6 m | 9 m | 12 m |
 |---|---:|---:|---:|---:|
-| none | 92% | 99% | 89% | 88% |
-| easy keeper | 87% | 99% | 90% | 72% |
-| medium keeper | 64% | 99% | 76% | 18% |
-| hard keeper | 50% | 98% | 50% | 1% |
-| wall of 2 | 32% | 46% | 31% | 21% |
-| wall of 2 and medium keeper | 27% | 47% | 29% | 5% |
+| none | 99% | 100% | 100% | 96% |
+| easy keeper | 97% | 100% | 99% | 93% |
+| medium keeper | 83% | 100% | 97% | 52% |
+| hard keeper | 70% | 100% | 66% | 44% |
+| wall of 2 | 71% | 55% | 77% | 82% |
 
-It does not play around the wall: it scored with 5% of the kicks whose aim point was behind it. TODO_FINAL: the same with the final policy.
+The keeper is a simple scripted figure, and its reaction times and speeds are my own estimates. High shots beat it more often than low ones: 86% against 78% for the medium keeper, 78% against 57% for the hard one.
+With the wall between ball and aim point 44% of the kicks scored, otherwise 98%.
 
-**Curl.** Shots from 6 m and more bent by 36-38 cm, and shots from 4 to 6 m by 11-12 cm (median, run 8, old friction). TODO_FINAL: bend of the final policy.
+**Curl.** Shots bend sideways by 6 cm from 5 to 7 m and 33 cm from 15 to 20 m (median). That is little: the ball turns about once or twice per second. The robot places the ball with the inside of the foot, but power and height paid more than spin.
 
-**Limits.** It always kicks right-footed from a standing start, it is told exactly where the ball is, and it has never run on a real robot. The ball's bounce and roll match
-FIFA's turf tests, but the contact between boot and ball was never checked against a real kick. TODO_FINAL: weakest positions.
+**Is the kick physically possible?** The boot moves at about 13 m/s and the ball leaves at about 15 m/s after 10 ms of contact. No joint goes over its top speed, and the motors lose torque at speed as real ones do. Halving the physics step
+changes these numbers by 1% or less.
+
+**Limits**
+
+- It has never run on a real robot. It is told exactly where the ball is, and it always uses the same run-up and the right foot.
+- From 20 m only 57% of the shots reach the goal without a bounce. The weakest spot is 18 m, 15° to the right, with 87% goals.
+- With a goalkeeper of medium speed, only half of the shots from 12 m go in.
+- The standing foot slides about 5 cm before the ball is hit. The chest is about 30 cm behind the ball, further than a coach would like.
+- The motors need about 3 kW for a moment. I did not check whether the battery can deliver that.
 
 ## Videos
 
-TODO_FINAL: links to the highlight reel and to the clips for each position and camera
+| | |
+|---|---|
+| **[Highlight reel](media/highlights.mp4)** (68 s) | all positions, slow motion, two misses and a kick against the medium goalkeeper |
+| Single positions | [centre, 8 m](media/center.mp4) · [left, 9 m](media/left_angle.mp4) · [right, 9 m](media/right_angle.mp4) · [free kick from 18 m](media/long_range.mp4) · [tight angle, 6 m](media/tight_angle.mp4) · [top corner](media/top_corner.mp4) |
+| Goalkeeper | [top corner against the medium goalkeeper, 9 m](media/goalkeeper.mp4) |
+| Misses | [off the post from 18 m](media/miss_1.mp4) · [off the crossbar from 9 m](media/miss_2.mp4) |
+
+Each shows the kick from behind, from the side, from the goal and from above, and in slow motion (the goalkeeper clip has fewer views). The goals shown are well-aimed ones. The misses were picked at random.
 
 ## CUDA kernels
 
-Four kernels written for this project replace PyTorch maths, and each one is tested against the PyTorch version.
-**They make training 3.9 to 4.3 times faster.** The loop went from 11,814 to 52,147 robot steps per second, which is 4.4x, but part of that is variation
-between the two runs. Each configuration was measured once.
+Four parts of the training loop are written in CUDA C++ and tested against PyTorch versions of the same maths.
 
 ![Where the training time goes](docs/img/loop_profile.png)
 
-| Kernel | Timed alone | In the training loop | Share of the PyTorch loop |
-|---|---:|---:|---:|
-| ball flight | 1,325× | 1,795× | 73.4% |
-| reward | 110× | 16× | 0.6% |
-| observation | 32× | 7.0× | 0.3% |
+| Kernel, 8,192 robots | PyTorch | Own kernel | Speedup alone | In the training loop |
+|---|---:|---:|---:|---:|
+| Ball flight prediction | 923 ms | 0.51 ms | 1,806× | 2,196× |
+| Reward | 1.72 ms | 0.027 ms | 64× | 14× |
+| Observation | 0.65 ms | 0.037 ms | 18× | 5.4× |
+| Policy network, FP32 | 0.64 ms | 0.49 ms | 1.3× | not used |
+| Policy network, FP16 on tensor cores | 0.64 ms (FP32), 0.19 ms (FP16) | 0.23 ms | 2.8×, 0.8× | not used |
 
-Inside the loop every call also pays for Python and for waiting on the GPU, so the small kernels gain less there. Nearly all of the benefit comes from ball flight, and
-that comparison flatters the kernel: the PyTorch version always computes all 400 time steps, while the kernel stops when a ball has crossed the line.
+**The whole training loop is 2.2 times faster**, from 19,600 to 43,600 robot steps per second, and 44,200 with a PPO update recorded as a CUDA Graph. More is not possible this way: the three kernels already take almost no time, and three
+quarters of what is left is the physics simulation.
 
-The fourth kernel runs the policy network, on tensor cores in its FP16 version. Training does not use it, because the network is under 2% of the loop. TODO_FINAL: its timings
-after the rewrite.
-
-Two more changes came later. With 8,192 robots instead of 4,096 the loop reached 73,447 steps per second. Recording the PPO update as a CUDA Graph cut it from 238 to
-189 ms in a separate test. TODO_FINAL: speed of the whole loop with both.
+The ball flight number is this large mostly because of the comparison. The PyTorch version always computes all 550 steps with about 130 small GPU launches each, and the kernel stops when the ball has arrived.
 
 How the kernels work, all measurements and the Amdahl's law calculation are in [docs/KERNELS.md](docs/KERNELS.md).
 
 ## What I learned
 
-1. **Check the physics the simulator really uses.** An early policy scored 97%, but its ball could bounce back faster than it arrived and rolled about twice too far. Much later I
-   found that the boot had more grip than I had set, because Genesis takes the larger friction value of two touching parts.
-2. **Technique had to be designed.** Standing square to the target, the robot poked the ball with the outside of its foot. It used the inside after I had turned the starting
-   position by 34°, made the ball realistic and strengthened the swing and speed rewards. The wind-up appeared only once early kicks stopped earning technique points.
-3. **Profile first.** One stage was 73% of the training time. Speeding it up mattered, and a reward kernel that is 110x faster on its own did not.
-4. **Too much exploration hides progress.** The bonus for randomness kept growing the noise, and the goal rate stuck at about 84%. With a smaller bonus it reached about 95%,
-   partly because the kicks were steadier.
-5. **A speed test has to check that the work was done.** An FP16 version of the learner looked much faster, but every update in it had overflowed and been skipped.
+1. **Check the physics the simulator really uses.** Genesis takes the larger friction value of two touching parts, so the boot had more grip than I had set. Its ground plane also ends at a size that is documented as visual only.
+   From 20 m the robot started beyond that edge and fell into nothing.
+2. **Movement first, goals second.** Learning both at once gave a robot that poked the ball and froze next to it. It worked after it had learned to copy the whole run-up and swing before goals counted.
+3. **Exploration noise can hide the progress.** The goal rate stuck at 84% while a small bonus for randomness kept growing the noise. With less noise it reached 97% within 40 minutes.
+4. **Measure where it misses.** Sideways the shots were 6 to 12 cm off, but in height 20 to 37 cm. That showed which part to work on.
+5. **Profile first.** One stage, the prediction of the ball's flight, took 56% of the training time. Speeding it up mattered, and a much faster reward kernel did not.
 
 The full history, including the runs that failed, is in [docs/TRAINING_LOG.md](docs/TRAINING_LOG.md).
 
@@ -106,55 +122,56 @@ python setup.py build_ext --inplace        # CUDA kernels
 python -m pytest tests
 ```
 
-**Train** (inside `tmux`; checkpoints and `progress.jsonl` go to `logs/my_run/`):
-
-```bash
-python scripts/train.py --name my_run --num-envs 8192 --kernels --randomize --obs-noise 0.02 --hours 6
-python scripts/train.py --name my_run_2 --num-envs 8192 --kernels --randomize --obs-noise 0.02 --resume logs/my_run/latest.pt    # continue
-```
-
-**Learn from a human kick** (optional). The recording is not part of this repository. This downloads it from
-[RoboNaldo](https://github.com/OpenDriveLab/RoboNaldo) (OpenDriveLab, MIT licence), converts it to this robot's joints and trains with it:
+**Get the human kick.** This downloads the recording and turns it into a run-up for this robot. Everything below needs it:
 
 ```bash
 mkdir -p assets/motion && curl -L -o assets/motion/right_kick.npz https://raw.githubusercontent.com/OpenDriveLab/RoboNaldo/b689531e0d0dea6574750557a5edf2a4705fdc22/motions/right_kick.npz
-python scripts/make_reference.py assets/motion/right_kick.npz
-python scripts/train.py --name human --num-envs 8192 --kernels --randomize --obs-noise 0.02 --style assets/motion/reference.npz --far-bias 0.7 --inswing 0.65 --entropy 0.002 --set joint_acc=-5e-4 foot_slip=-0.8 --hours 2
+python scripts/make_reference.py assets/motion/right_kick.npz --runup 0.35 --out assets/motion/runup.npz
 ```
 
-**Evaluate** on the 7 x 7 grid, then draw the charts and print the tables:
+**Evaluate** the trained policy on the grid, then draw the charts and print the tables:
 
 ```bash
-python scripts/evaluate.py logs/my_run/best.pt --out docs/data/eval.json --per-cell 200
-python scripts/evaluate.py logs/my_run/best.pt --out docs/data/keeper.json --keeper medium --wall 2    # against opponents
-python scripts/make_charts.py --runs my_run my_run_2
-```
-
-The trained policy in this repository: TODO_FINAL
-
-**Watch a training run** at http://localhost:8765, with its numbers and a fresh clip every few minutes:
-
-```bash
-python scripts/live.py --runs human
+python scripts/evaluate.py policies/free_kick.pt --runup assets/motion/runup.npz --out docs/data/eval.json
+python scripts/evaluate.py policies/free_kick.pt --runup assets/motion/runup.npz --out /tmp/keeper.json --distances 6 9 12 --angles -30 0 30 --keeper medium
+python scripts/make_charts.py --runs
+python scripts/check_physics.py policies/free_kick.pt --runup assets/motion/runup.npz --substeps 16    # is the kick plausible?
 ```
 
 **Render** the videos:
 
 ```bash
-EVAL=docs/data/eval.json scripts/make_media.sh logs/my_run/best.pt    # single clips, highlight reel and GIF, into media/
+RUNUP=assets/motion/runup.npz EVAL=docs/data/eval.json scripts/make_media.sh policies/free_kick.pt    # clips, highlight reel and GIF, into media/
+```
+
+**Train further** (inside `tmux`; checkpoints and `progress.jsonl` go to `logs/my_run/`). These are the settings of the last run:
+
+```bash
+python scripts/train.py --name my_run --resume logs/power/final.pt --reset-std 0.12 --entropy 0 --num-envs 8192 --kernels --randomize --obs-noise 0.005 \
+    --style assets/motion/runup.npz --runup --technique 1 --style-weight 3 --swing-weight 2 --leg-free 0.3 --latest-start 0.12 --max-drift 0.5 --max-swing-gap 0.45 \
+    --must-hit 3 --settle 3.6 --level 1 --set upright=0.2 swing=1 joint_acc=-5e-4 foot_slip=-3 --hours 3
+```
+
+`--resume` needs a full checkpoint from a run of your own, because the policy in this repository contains only the network that is needed for playing. The policy was not trained in one go: the
+[training log](docs/TRAINING_LOG.md) lists the runs and what changed between them.
+
+**Watch a training run** at http://localhost:8765, with its numbers and a fresh clip every few minutes:
+
+```bash
+python scripts/live.py --runs my_run
 ```
 
 **Measure speed** (with nothing else using the GPU):
 
 ```bash
 python scripts/bench_kernels.py
-python scripts/profile_loop.py logs/my_run/best.pt --ops torch --out docs/data/loop_profile.jsonl
-python scripts/profile_loop.py logs/my_run/best.pt --ops cuda --out docs/data/loop_profile.jsonl
+python scripts/profile_loop.py logs/my_run/final.pt --config logs/my_run/config.json --num-envs 8192 --ops torch --out docs/data/loop_profile_final.jsonl
+python scripts/profile_loop.py logs/my_run/final.pt --config logs/my_run/config.json --num-envs 8192 --ops cuda --out docs/data/loop_profile_final.jsonl
 ```
 
 ## Documentation
 
-- [Environment](docs/ENVIRONMENT.md): observations, actions, rewards, curriculum, randomisation, ball physics, goalkeeper and wall
+- [Environment](docs/ENVIRONMENT.md): observations, actions, rewards, randomisation, ball physics, goalkeeper and wall
 - [Kernels](docs/KERNELS.md): how each one works, tests, benchmarks
 - [Training log](docs/TRAINING_LOG.md): every run and what came of it
 - [Decisions](docs/DECISIONS.md): choices and reasons

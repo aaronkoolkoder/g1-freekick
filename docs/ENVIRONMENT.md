@@ -219,11 +219,30 @@ continued from those and used the full range from the start.
 
 These values are my own estimates for people, not measurements. The medium keeper needs about 1 s from the middle of the goal to a ball in a corner.
 
-TODO_FINAL: table of goals against the opponents
+Goals of the final policy, 900 kicks against each ([data](data/opponents_final.json)):
+
+| Opponent | All | 6 m | 9 m | 12 m | High shots | Low shots |
+|---|---:|---:|---:|---:|---:|---:|
+| none | 99% | 100% | 100% | 96% | | |
+| easy keeper | 97% | 100% | 99% | 93% | 97% | 98% |
+| medium keeper | 83% | 100% | 97% | 52% | 86% | 78% |
+| hard keeper | 70% | 100% | 66% | 44% | 78% | 57% |
+| wall of 2 | 71% | 55% | 77% | 82% | | |
+
+With the wall between ball and aim point 44% of 442 kicks scored, otherwise 98% of 458.
 
 ## How much the ball bends
 
-TODO_FINAL: bend of the final policy
+Little. Median of the goals in a recording of 384 kicks ([data](data/bend.json)):
+
+| Distance | Goals | Sidespin | Bend | Largest 10% |
+|---|---:|---:|---:|---:|
+| 5 to 7 m | 128 | 7 rad/s | 6 cm | over 12 cm |
+| 7 to 10 m | 191 | 7 rad/s | 12 cm | over 17 cm |
+| 15 to 20 m | 62 | 4 rad/s | 33 cm | over 45 cm |
+
+Bend is how far the ball crosses the goal line from where its first direction pointed. At long range that includes bounces. The earlier standing kicks had about 28 rad/s of sidespin
+and bent up to 38 cm from 6 m, but with too much grip on the boot and a contact that was too soft. Power and height came first for the final policy, and spin has only a small reward.
 
 ## Known simplifications
 
