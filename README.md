@@ -13,6 +13,20 @@ The recording comes from [RoboNaldo](https://github.com/OpenDriveLab/RoboNaldo) 
 
 **Hardware:** RTX 2080 Ti (11 GB), Ryzen 9 3950X, 64 GB RAM, Windows 11 with WSL2 (Ubuntu 24.04).
 
+## Free kicks from the corner of the box
+
+| | |
+|:---:|:---:|
+| ![Left corner of the box, seen from behind the robot](media/corner_left_behind.gif) | ![Right corner of the box, seen from behind the robot](media/corner_right_behind.gif) |
+| Left corner of the box, 25 m | Right corner of the box, 25 m |
+| ![The shot seen from the goal](media/corner_right_keeper.gif) | ![The kick in slow motion](media/corner_left_slow.gif) |
+| The same kick from the right, seen from the goal | The kick from the left in slow motion |
+| ![The whole flight seen from the side](media/corner_left_side.gif) | ![Wide left, 20 m](media/wide_behind.gif) |
+| The whole flight from the left | Wide left, 20 m |
+
+The ball lies just outside the penalty area, 1.6 m from its corner. That is further out than the robot was trained for (20 m), yet 99.9% of 2,000 test kicks from the
+two corners went into the empty goal. Only 47% got there without a bounce, and the ball crossed the line about 1 m from the aim point on average. The GIFs show picked kicks that flew straight in.
+
 ## Results
 
 ![Goals by position](docs/img/goal_heatmap.png)
@@ -82,11 +96,11 @@ changes these numbers by 1% or less.
 | | |
 |---|---|
 | **[Highlight reel](media/highlights.mp4)** (82 s) | free kicks from outside the box, two penalties, slow motion and two misses |
-| Free kicks | [centre, 18 m](media/center.mp4) · [from the left, 19 m](media/left_angle.mp4) · [from the right, 19 m](media/right_angle.mp4) · [wide left, 20 m](media/wide.mp4) · [centre, 20 m](media/long_range.mp4) · [top corner, 17 m](media/top_corner.mp4) |
+| Free kicks | [centre, 18 m](media/center.mp4) · [from the left, 19 m](media/left_angle.mp4) · [from the right, 19 m](media/right_angle.mp4) · [wide left, 20 m](media/wide.mp4) · [centre, 20 m](media/long_range.mp4) · [top corner, 17 m](media/top_corner.mp4) · [left corner of the box, 25 m](media/corner_left.mp4) · [right corner of the box, 25 m](media/corner_right.mp4) |
 | Penalties | [left](media/penalty_left.mp4) · [right](media/penalty_right.mp4) |
 | Misses | [off the post from 20 m](media/miss_1.mp4) · [off the corner of the frame from 18 m](media/miss_2.mp4) |
 
-Each shows the kick from several sides and in slow motion. The pitch has the markings of the Laws of the Game at full size. The goals shown were picked for good aim and for flying in without a bounce. All eight went into a top corner, which is better than the average in the table above, above all for the penalties. The misses were picked at random.
+Each shows the kick from several sides and in slow motion. The pitch has the markings of the Laws of the Game at full size. The goals shown were picked for good aim and for flying in without a bounce. All ten went into a top corner, which is better than the average in the table above, above all for the penalties. The misses were picked at random.
 
 ## CUDA kernels
 

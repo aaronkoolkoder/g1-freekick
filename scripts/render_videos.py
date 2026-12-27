@@ -19,7 +19,9 @@ from PIL import Image, ImageDraw, ImageFont
 TITLES = {"close": "Close, 2.3 m", "center": "Free kick, 18 m", "left_angle": "Free kick from the left, 19 m",
           "right_angle": "Free kick from the right, 19 m", "long_range": "Free kick, 20 m",
           "wide": "Free kick from wide left, 20 m", "top_corner": "Free kick at the top corner, 17 m",
-          "top_corner_hit": "Free kick into the top corner, 17 m", "penalty_left": "Penalty, 11 m", "penalty_right": "Penalty, 11 m"}
+          "top_corner_hit": "Free kick into the top corner, 17 m", "penalty_left": "Penalty, 11 m", "penalty_right": "Penalty, 11 m",
+          "corner_left": "Free kick from the left corner of the box, 25 m",
+          "corner_right": "Free kick from the right corner of the box, 25 m"}
 VIEWS = ("behind", "side", "keeper", "overhead", "broadcast")
 FONT = "/usr/share/fonts/truetype/ubuntu/UbuntuSans[wdth,wght].ttf"
 ACCENT = (255, 122, 60)

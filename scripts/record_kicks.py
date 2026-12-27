@@ -24,6 +24,10 @@ POSITIONS = {  # name: (distance m, angle deg)
     "penalty_left": (11.0, 0.0),
     "penalty_right": (11.0, 0.0),
 }
+CORNERS = {  # just outside the corners of the penalty area, further out than the policy was trained
+    "corner_left": (25.0, 48.0),
+    "corner_right": (25.0, -48.0),
+}
 SIDE = {"penalty_left": 1.0, "penalty_right": -1.0}  # aimed to this side, as the kicker sees it: left is +y
 
 
@@ -61,6 +65,7 @@ if __name__ == "__main__":
     p.add_argument("--out", default="renders/kicks.npz")
     p.add_argument("--seed", type=int, default=7)
     p.add_argument("--close", action="store_true", help="only an easy 2.3 m shot, to look at early policies")
+    p.add_argument("--corners", action="store_true", help="free kicks from the corners of the penalty area instead")
     p.add_argument("--loft", type=float, help="height curriculum for the aim points, default: what the policy reached")
     p.add_argument("--runup", metavar="REFERENCE", help="for policies trained with a run-up: the reference made with make_reference.py --runup")
     p.add_argument("--wall", type=int, default=0, metavar="PLAYERS", help="defensive wall on the near-post side")
@@ -69,6 +74,8 @@ if __name__ == "__main__":
     a = p.parse_args()
     if a.close:
         POSITIONS = {"close": (2.3, 0.0)}
+    if a.corners:
+        POSITIONS = CORNERS
     gs.init(backend=gs.gpu, precision="32", logging_level="error", performance_mode=True, seed=a.seed)
     from g1fk.env import FreeKickEnv, fast_ops
     from g1fk.policy import load_actor

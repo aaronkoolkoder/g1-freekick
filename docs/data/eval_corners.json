@@ -1,0 +1,37 @@
+{
+ "policy": "policies/free_kick.pt",
+ "randomize": false,
+ "attempts": 2000,
+ "goal": 0.9985000491142273,
+ "fall": 0.0,
+ "clean_goal": 0.9985000491142273,
+ "air_goal": 0.4660000205039978,
+ "cells": [
+  {
+   "distance": 25.0,
+   "angle": -48.0,
+   "attempts": 1000,
+   "goal": 0.9980000257492065,
+   "fall": 0.0,
+   "ball_speed": 20.027328491210938,
+   "touch": 1.0,
+   "body_touch": 0.0,
+   "clean_goal": 0.9980000257492065,
+   "air_goal": 0.453000009059906,
+   "target_error": 1.0197947025299072
+  },
+  {
+   "distance": 25.0,
+   "angle": 48.0,
+   "attempts": 1000,
+   "goal": 0.999000072479248,
+   "fall": 0.0,
+   "ball_speed": 20.05042266845703,
+   "touch": 1.0,
+   "body_touch": 0.0,
+   "clean_goal": 0.999000072479248,
+   "air_goal": 0.4790000319480896,
+   "target_error": 0.9897969365119934
+  }
+ ]
+}
