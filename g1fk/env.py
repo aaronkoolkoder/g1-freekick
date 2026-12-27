@@ -133,6 +133,7 @@ class FreeKickEnv:
         self.lean, self.plant = z(), z()  # trunk lean towards the target (rad) and standing foot behind the ball (m) at contact
         self.foot_speed, self.rise, self.carried, self.apex = z(), z(), z(), z()  # at contact in m/s, see power.py; highest point of the shot in m
         self.prev_strike = z(3)
+        self.prev_foot_gap = z() + 10.0  # m, ball to the nearer foot one control step ago
         self.short = z()  # m, how far in front of the goal line the shot comes down
         self.back = z()  # how far the right foot was drawn back behind the ball, m
         self.inner_side, self.inside, self.sidespin = z(3), z(), z()  # technique of the last kick
@@ -232,6 +233,7 @@ class FreeKickEnv:
         for t in (self.kicked, self.shot_done, self.resolved, self.goal, self.touched_body, self.bounced):
             t[ids] = False
         self.prev_ball_pos[ids] = ball
+        self.prev_foot_gap[ids] = 10.0
         self.kick_step[ids] = 10**6
         self.episode_length_buf[ids] = 0
         if self.flow:
@@ -395,7 +397,9 @@ class FreeKickEnv:
         foot_gap, foot = (self.ball_pos[:, None] - toe).norm(dim=-1).min(-1)
         base_gap = (self.ball_pos - self.base_pos)[:, :2].norm(dim=-1)
         touch = jump & ~near_line & (base_gap < 0.9)
-        foot_touch = touch & (foot_gap < 0.30)
+        # A hard shot is 0.4 m away one control step after the boot last touched it, so where the step began counts as well.
+        foot_touch = touch & (torch.minimum(foot_gap, self.prev_foot_gap) < 0.30)
+        self.prev_foot_gap = foot_gap
         body = touch & ~foot_touch & ~self.touched_body
         self.touched_body |= body
         first = touch & ~self.kicked

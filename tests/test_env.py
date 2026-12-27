@@ -148,6 +148,21 @@ def test_body_touch_voids_the_goal(env):
     assert env.goal.tolist() == (~hit).tolist()
 
 
+def test_a_hard_shot_off_the_boot_is_no_body_touch(env):
+    """At 19 m/s the ball is 0.4 m away at the end of the step in which it leaves the boot."""
+    foot = env.foot_pos[:, 1]
+    pos, vel = towards_right_foot(env)
+    away = -vel / 4.0
+    put_ball(env, torch.cat(((foot + 0.22 * away)[:, :2], pos[:, 2:]), -1), 0.0 * vel)
+    coast(env, 1)
+    env.kicked[:] = env.touched_body[:] = False
+    env.ball.set_dofs_velocity(torch.cat((19.0 * away, torch.zeros(N, 3)), -1))  # as if the boot had just hit it
+    coast(env, 1)
+    gap = (env.ball_pos - env.foot_pos[:, 1]).norm(dim=-1)
+    assert (gap > 0.45).all()
+    assert env.kicked.all() and not env.touched_body.any()
+
+
 def test_post_hits_are_judged_by_where_the_ball_crosses(env):
     robot_away(env)
     y = (GOAL_WIDTH / 2 + torch.linspace(-0.18, 0.28, N)) * torch.tensor([1.0, -1.0]).repeat(N // 2)  # from just inside to just outside

@@ -130,3 +130,8 @@ One line each: decision, then reason.
 - Copying the recorded kick counts for only 20% around the strike - the recorded foot moves at 6.6 m/s, half as fast as the robot's already does.
 - Top corners are asked for as far as a ball at 16.5 m/s can lift, which covers all 20 m (was 12.5).
 - The interrupted run `polish` (sliding foot, more curl) was never evaluated. Its harder price for sliding (-30) is part of the new run.
+
+## Hard shots off the boot were taken for body touches
+- A touch counts as the boot's when the ball is within 0.30 m of it at the start or the end of the control step, not only at the end - at 19 m/s the ball is 0.4 m away by then. In run `driven3` this wrongly voided about 30 to 40% of the shots at the top corners from 14 m and further, and the training was punished for them as well.
+- Checked with the contact forces of 1,500 kicks: the boot gives practically the whole push. The shin brushes the ball in every kick, with the current policy too.
+- The current policy hits softer and was hardly affected (0.2% of kicks). It stays until a harder-hitting one tests better.
