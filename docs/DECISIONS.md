@@ -134,4 +134,9 @@ One line each: decision, then reason.
 ## Hard shots off the boot were taken for body touches
 - A touch counts as the boot's when the ball is within 0.30 m of it at the start or the end of the control step, not only at the end - at 19 m/s the ball is 0.4 m away by then. In run `driven3` this wrongly voided about 30 to 40% of the shots at the top corners from 14 m and further, and the training was punished for them as well.
 - Checked with the contact forces of 1,500 kicks: the boot gives practically the whole push. The shin brushes the ball in every kick, with the current policy too.
-- The current policy hits softer and was hardly affected (0.2% of kicks). It stays until a harder-hitting one tests better.
+- The policy of v37 hits softer and was hardly affected (0.2% of kicks).
+
+## The harder shot is the final policy
+- `aimed2` replaces `precise` - chosen by the project's owner after seeing both side by side. It scores more, shoots at 19.6 instead of 16.3 m/s and finds the top corner more often from free-kick range.
+- What that costs is stated in the README: fewer goals without a bounce, few high penalties, a lower rate with random physics, and a knee that goes about 2% over its motor's top speed.
+- `scripts/shot_types.py` also reports goals above 1.6 m - a goal rate alone does not show whether a shot at the top corner was a high one.

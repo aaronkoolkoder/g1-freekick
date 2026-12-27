@@ -289,7 +289,7 @@ What was learned:
 
 - **Exploration noise was the limit.** The small bonus for randomness had let it grow from 0.34 to 0.46. Sideways the shots followed the target almost exactly. In height they moved only half as far as the target did.
 
-## Run 22: `precise` (final policy)
+## Run 22: `precise` (final policy until v42)
 
 | | |
 |---|---|
@@ -308,3 +308,73 @@ What was learned:
   small corrections.
 - **The physics check had a mistake.** It stopped 2 s after the kick, before the longest shots arrived, and reported 86 to 88% goals. With whole episodes it agrees with the main test.
 - **Still not solved:** the standing foot slides 5 cm before contact and about 12 cm in total afterwards, and the chest stays about 31 cm behind the ball.
+
+## Runs 23 to 26: `polish`, `driven`, `driven2`, `driven2b`
+
+| Run | Setup | Length | Result |
+|---|---|---|---|
+| `polish` | From `precise`, sliding feet cost ten times as much, more reward for curl | 21 min, cut off by a shutdown | Never tested, not used |
+| `driven` | From `precise` with the rewards for power and for low-driven shots, copying the recording counts for 20% around the strike, noise 0.25 | 57.0 min, 461,986 attempts | Ball at 18.1 m/s. 84.1% of free kicks from outside the box, 95.0% of penalties |
+| `driven2` | From `driven`, double reward for power, noise 0.22 | 9 min, stopped by hand | Continued as `driven2b` |
+| `driven2b` | From `driven2`, same settings | 36.0 min, 312,431 attempts | Ball at 19.6 m/s, but only 65.9% of free kicks and 73.2% of penalties |
+
+What was learned:
+
+- **Asking for power gave power again.** The ball went from 16.3 to 19.6 m/s, and the goal rate paid for it.
+
+## Run 27: `driven3`
+
+| | |
+|---|---|
+| Setup | From `driven2b`, single reward for power, noise 0.10, no bonus for it |
+| Length | 66.0 min, 567,330 attempts, 149.6 M steps |
+| Result | 81.2% of free kicks, 91.8% of penalties, ball at 19.4 m/s |
+
+What was learned:
+
+- **A rule for slow shots was wrong for fast ones.** The run seemed stuck at 75% goals, and a first test gave 59% of free kicks. At 19 m/s the ball is 0.4 m from the boot at the end of the control step in which it
+  is hit, and touches further than 0.3 m from a foot counted as body touches, which void the goal. The contact forces showed that the boot had hit it. Runs 24 to 27 trained with this fault, and it cost them more the harder they shot. All numbers here are measured with the corrected rule.
+
+## Run 28: `aimed`
+
+| | |
+|---|---|
+| Setup | From `driven3` with the corrected rule. More reward for aim (25 and 30 instead of 10 and 12) and goals (16 instead of 8), less for speed and power, 40% instead of 20% of the kicks from beyond 16.5 m, noise 0.15 |
+| Why | Low shots crossed the line about 0.35 m too far outside, at the post or past it. The predicted flight that the aim reward uses was checked and is exact, so the aim itself was off |
+| Length | 42.1 min, 387,179 attempts, 102.4 M steps |
+| Result | 88% goals in training, almost all of the gain within the first 5 minutes. In the test 80.2% of free kicks and 89.6% of penalties, no better than `driven3` |
+
+## Run 29: `aimed2` (final policy)
+
+| | |
+|---|---|
+| Setup | From `aimed` with noise 0.08 and no bonus for it |
+| Length | 24.0 min, 219,617 attempts, 58.6 M steps |
+| Result | 97.7% goals, 81.2% without a bounce, 0.04% falls over 11,200 test kicks from 5 to 20 m and up to 45 degrees to either side |
+| With random physics and delays | 88.4% goals, 70.7% without a bounce, 1.00% falls over 11,200 kicks |
+| Weakest | 18 m, 15 degrees to the right (82%) |
+| Physics check | Boot 17.8 m/s, ball 19.0 m/s, contact 10 ms. In 81% of the kicks a joint goes over its top speed, the knee to about 102% of it |
+
+Together with all the runs it builds on, the policy practised 7,720,717 kicks and 1.71 billion steps in 11.6 hours of training.
+
+Against `precise`, both measured with the same test and rules:
+
+| | `precise` | `aimed2` |
+|---|---:|---:|
+| Free kicks from outside the box (8,000) | 90.1% | 92.6% |
+| of them without a bounce | 77.8% | 55.5% |
+| Penalties (2,000) | 92.8% | 97.0% |
+| All positions (11,200) | 96.2% | 97.7% |
+| All positions, random physics (11,200) | 91.8% | 88.4% |
+| Ball speed, free kicks | 16.3 m/s | 19.6 m/s |
+| Asked for a top corner, goal above 1.6 m, from 17 / 18.5 / 20 m | 35 / 26 / 22% | 59 / 50 / 40% |
+| The same from 11 m | 78% | 23% |
+
+The rates given for `precise` under run 22 and in the README until v42 are higher (96.0% of free kicks, 97.8% of all positions). That test asked for top corners only where a ball at 12.5 m/s could reach them. Since v40 it asks
+for them from everywhere, which is harder.
+
+What was learned:
+
+- **Low noise decided it again,** as in run 22. The same rewards with more noise brought nothing in the test.
+- **The goal rate hides a shortcut.** From 11 m the robot answers most requests for a top corner with a low shot, which scores more safely. That was only found by looking at the height at which the ball crosses the line.
+- **Still not solved:** low shots from far away mostly bounce, high penalties, and the knee is at the limit of its motor.

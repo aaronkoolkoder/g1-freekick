@@ -28,7 +28,8 @@ p.add_argument("--sweep", type=Path, default=ROOT / "docs/data/physics_sweep.jso
 p.add_argument("--opponents", type=Path, default=ROOT / "docs/data/opponents_final.json")
 p.add_argument("--bend", type=Path, default=ROOT / "docs/data/bend.json")
 p.add_argument("--policy", action="store_true", help="also print the timings of the policy kernels")
-p.add_argument("--runs", nargs="*", default=["real", "far", "air", "fly", "form", "power", "precise"], help="runs in logs/, each continuing the one before")
+p.add_argument("--runs", nargs="*", default=["real", "far", "air", "fly", "form", "power", "precise", "driven", "driven2", "driven2b", "driven3", "aimed", "aimed2"],
+               help="runs in logs/, each continuing the one before")
 p.add_argument("--robots", type=int, default=8192, help="batch size shown in the kernel and profile charts")
 p.add_argument("--out", type=Path, default=ROOT / "docs/img")
 a = p.parse_args()
@@ -175,7 +176,8 @@ def learning(runs):
             last = None
             for t, name in starts:  # names above the plot; one that would touch its neighbour moves down a line
                 close = last is not None and t - last < 0.05 * (x[-1] - first)
-                ax.annotate(name, (t, 1), (2, -10 if close else 4), xycoords=("data", "axes fraction"), textcoords="offset points", fontsize=9, color=MUTED)
+                ax.annotate(name, (t, 1), (2, -10 if close else 4), xycoords=("data", "axes fraction"), textcoords="offset points", fontsize=9, color=MUTED,
+                            bbox=dict(facecolor=SURFACE, edgecolor="none", pad=0.5))
                 last = None if close else t
     axes[-1].set_xlabel(f"training time since the first run, minutes ({rows[-1]['attempts']:,} kicks in total)")
     save(fig, "learning_curves.png")

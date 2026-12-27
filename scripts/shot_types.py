@@ -2,7 +2,7 @@
 
     python scripts/shot_types.py POLICY --runup assets/motion/runup.npz [--out FILE]
 
-For each distance and kind: goals, goals without a bounce, launch speed, highest point, and time and speed at the goal line (medians of
+For each distance and kind: goals, goals without a bounce, goals above 1.6 m (is a shot at the top corner really a high one?), launch speed, highest point, and time and speed at the goal line (medians of
 the shots that reach it). Time and speed there are what a goalkeeper has to beat.
 """
 import argparse
@@ -48,7 +48,7 @@ with torch.inference_mode():
         now = env.kicked & (env.ball_pos[:, 0] >= -0.3) & arrive[:, 0].isnan()  # just before the net slows it
         arrive[now] = torch.stack((since, v), -1)[now]
 rows = []
-print(f"{'':>16} kicks  goals  no bounce  falls  launch  apex  time to line  speed at line")
+print(f"{'':>16} kicks  goals  no bounce  above 1.6 m  falls  launch  apex  time to line  speed at line")
 for i, dist in enumerate(a.distances):
     for name, kind in (("arched", high), ("low-driven", ~high)):
         m = (which == i) & kind
@@ -56,9 +56,10 @@ for i, dist in enumerate(a.distances):
         if not there.any():
             continue
         r = dict(distance=dist, kind=name, kicks=int(m.sum()), goal=env.goal[m].float().mean().item(), air_goal=(env.goal & ~env.bounced)[m].float().mean().item(),
+                 high_goal=(env.goal & (env.cross_yz[:, 1] > 1.6))[m].float().mean().item(),
                  fall=fell[m].float().mean().item(), launch=launch[there].median().item(), apex=apex[there].median().item(),
                  time=arrive[there, 0].median().item(), speed=arrive[there, 1].median().item())
         rows.append(r)
-        print(f"{dist:4.1f} m {name:>10} {r['kicks']:5d} {100 * r['goal']:6.1f} {100 * r['air_goal']:9.1f} {100 * r['fall']:7.2f} {r['launch']:7.1f} {r['apex']:6.2f} {r['time']:9.2f} s {r['speed']:9.1f} m/s")
+        print(f"{dist:4.1f} m {name:>10} {r['kicks']:5d} {100 * r['goal']:6.1f} {100 * r['air_goal']:9.1f} {100 * r['high_goal']:11.1f} {100 * r['fall']:7.2f} {r['launch']:7.1f} {r['apex']:6.2f} {r['time']:9.2f} s {r['speed']:9.1f} m/s")
 if a.out:
     json.dump(dict(policy=a.policy, shots=rows), open(a.out, "w"), indent=1)

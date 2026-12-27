@@ -182,10 +182,10 @@ use the simulated ball, not the prediction.
 
 ## Aim height
 
-65% of the kicks aim at a top corner where the ball can get there, up to 2.0 m high for the centre of the ball, so that its upper edge is 0.33 m under the bar. The others aim low, at 0.2-0.7 m.
+Half of the kicks (65% until run 22) aim at a top corner where the ball can get there, up to 2.0 m high for the centre of the ball, so that its upper edge is 0.33 m under the bar. The others aim low, at 0.2-0.7 m.
 
-A high target is only asked for where a ball at 12.5 m/s could reach it: its height is limited to the highest point that speed can reach at
-that distance. From 16.5 m on every target is low, and the ball may arrive along the ground.
+A high target is only asked for where a ball at 16.5 m/s (12.5 until run 22) could reach it: its height is limited to the highest point that speed can reach at
+that distance. That now covers every distance up to 20 m. From 16.5 m on the low targets lie at 0.11-0.3 m, because the ball may arrive along the ground.
 
 ## Curriculum
 
@@ -200,7 +200,7 @@ continued from those and used the full range from the start.
 | Friction under the feet | 0.7-1.3 |
 | Motor strength (stiffness of the PD controllers) | 90-110% |
 | Action delay | 20 ms in half of the episodes |
-| Observation noise | standard deviation 0.02 on every (scaled) input, 0.005 in the last run |
+| Observation noise | standard deviation 0.02 on every (scaled) input, 0.005 since run 22 |
 
 ## Goalkeeper and wall
 
@@ -223,23 +223,23 @@ Goals of the final policy, 900 kicks against each ([data](data/opponents_final.j
 
 | Opponent | All | 6 m | 9 m | 12 m | High shots | Low shots |
 |---|---:|---:|---:|---:|---:|---:|
-| none | 99% | 100% | 100% | 96% | | |
-| easy keeper | 97% | 100% | 99% | 93% | 97% | 98% |
-| medium keeper | 83% | 100% | 97% | 52% | 86% | 78% |
-| hard keeper | 70% | 100% | 66% | 44% | 78% | 57% |
-| wall of 2 | 71% | 55% | 77% | 82% | | |
+| none | 100% | 100% | 100% | 99% | | |
+| easy keeper | 99% | 100% | 100% | 99% | 99% | 99% |
+| medium keeper | 100% | 100% | 100% | 99% | 100% | 99% |
+| hard keeper | 95% | 100% | 100% | 84% | 94% | 95% |
+| wall of 2 | 53% | 53% | 56% | 49% | | |
 
-With the wall between ball and aim point 44% of 442 kicks scored, otherwise 98% of 458.
+With the wall between ball and aim point 5% of 442 kicks scored, otherwise 99% of 458. Its shots are too flat to go over the wall, and in 12% of all
+kicks against it the robot fell, most likely because the ball came back at it. The previous policy (until v42) shot at 13 to 15 m/s from there. It scored 83% against the medium and 70% against the hard keeper, and 44% with the wall in the way.
 
 ## How much the ball bends
 
-Little. Median of the goals in a recording of 384 kicks ([data](data/bend.json)):
+Little. Median of the goals in a recording of 512 kicks ([data](data/bend.json)):
 
 | Distance | Goals | Sidespin | Bend | Largest 10% |
 |---|---:|---:|---:|---:|
-| 5 to 7 m | 128 | 7 rad/s | 6 cm | over 12 cm |
-| 7 to 10 m | 191 | 7 rad/s | 12 cm | over 17 cm |
-| 15 to 20 m | 62 | 4 rad/s | 33 cm | over 45 cm |
+| 11 m | 127 | 7 rad/s | 11 cm | over 21 cm |
+| 17 to 20 m | 361 | 6 rad/s | 32 cm | over 55 cm |
 
 Bend is how far the ball crosses the goal line from where its first direction pointed. At long range that includes bounces. The earlier standing kicks had about 28 rad/s of sidespin
 and bent up to 38 cm from 6 m, but with too much grip on the boot and a contact that was too soft. Power and height came first for the final policy, and spin has only a small reward.

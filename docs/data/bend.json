@@ -1,30 +1,22 @@
 {
- "note": "Medians over the goals in a recording of 384 kicks of the final policy, 64 from each of 6 positions. Bend is the sideways distance between where the ball crossed the goal line and where the straight launch direction points. Measured from the 5 ms states of scripts/record_kicks.py.",
+ "note": "Medians over the goals in the recording for the videos, 512 kicks of the final policy, 64 from each of 8 positions. Bend is the sideways distance between where the ball crossed the goal line and where the straight launch direction points. Measured from the 5 ms states of scripts/record_kicks.py.",
  "recordings": [
   [
    {
-    "distance": "5-7 m",
-    "goals": 128,
-    "ball_speed": 14.0,
+    "distance": "11 m",
+    "goals": 127,
+    "ball_speed": 18.9,
     "sidespin": 7,
-    "bend_cm": 6,
-    "bend_cm_90th_percentile": 12
+    "bend_cm": 11,
+    "bend_cm_90th_percentile": 21
    },
    {
-    "distance": "7-10 m",
-    "goals": 191,
-    "ball_speed": 14.1,
-    "sidespin": 7,
-    "bend_cm": 12,
-    "bend_cm_90th_percentile": 17
-   },
-   {
-    "distance": "15-20 m",
-    "goals": 62,
-    "ball_speed": 15.9,
-    "sidespin": 4,
-    "bend_cm": 33,
-    "bend_cm_90th_percentile": 45
+    "distance": "17-20 m",
+    "goals": 361,
+    "ball_speed": 19.4,
+    "sidespin": 6,
+    "bend_cm": 32,
+    "bend_cm_90th_percentile": 55
    }
   ]
  ]

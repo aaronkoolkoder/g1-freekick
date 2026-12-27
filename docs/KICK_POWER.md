@@ -59,7 +59,18 @@ Medians of 512 kicks in the simulator:
 - Two kinds of shots: arched into a top corner, now asked for from every distance, or low-driven into a bottom corner. A low shot earns less the higher it rises above the flattest path that still gets there.
 - Contact stays on the inside of the boot. It is as efficient as the laces, and the finesse style was asked for by the project's owner.
 
-Whether this worked is in the [training log](TRAINING_LOG.md).
+## What came of it
+
+| | v39 | Final policy |
+|---|---|---|
+| Boot speed at contact | 13.4 m/s | 17.8 m/s |
+| Ball speed, free kicks from 17 to 20 m | 16.3 m/s | 19.6 m/s |
+| Pelvis still moving at contact | 0.11 m/s | about 0.75 m/s (average in training) |
+| Ball speed over boot speed | 1.10 | 1.08 |
+| Time to the goal line from 18.5 m | 1.5 to 1.6 s | 1.1 to 1.2 s |
+
+The boot now reaches the lower end of what professionals do with the inside of the foot. The hit itself did not get more efficient, as expected from the light foot. The knee is now at the top speed of its motor, so there
+is little left to gain this way. The runs are described in the [training log](TRAINING_LOG.md).
 
 ## Sources
 
