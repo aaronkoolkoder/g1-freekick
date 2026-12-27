@@ -60,14 +60,14 @@ targets, `default pose + 0.25 rad x action`, which PD controllers follow within 
 | wrist roll | 20 | 1 | 25 | 37 |
 
 A real motor gets weaker as it turns faster. Here it gives full torque up to half of its top speed, and from there the torque falls to zero at top speed. The limits
-are updated 200 times a second. The inertia of the spinning motor parts is included. There is no battery model: the peak of about 3 kW during a kick was never checked against
+are updated 200 times a second. The inertia of the spinning motor parts is included. There is no battery model: the peak of about 5.5 kW during a kick was never checked against
 what the real battery can deliver.
 
 Training simulates 8,192 robots at once, with up to 10 iterations of the contact solver per physics step.
 
 ## Start of an episode
 
-- **Position of the ball:** distance and angle are drawn at random. 80% of the kicks are from 5 to 16.5 m, 20% from further away.
+- **Position of the ball:** distance and angle are drawn at random. 80% of the kicks are from 5 to 16.5 m, 20% from further away (60% and 40% in the last two runs).
 - **Aim point:** 2.5-3.3 m to the left or right of the goal centre, near a post (the inside of the post is at 3.66 m), and
   never down the middle. See "Aim height".
 - **Run-up:** the robot starts 1.2 m behind the ball, in the pose and with the speed of the recording. It meets the ball 2.2 s later.
@@ -77,8 +77,8 @@ Training simulates 8,192 robots at once, with up to 10 iterations of the contact
 ## End of an episode
 
 A fall (pelvis below 0.45 m or tilted more than 60°), the end of the time (6.8 s), or the ball being finished (crossed the line, out, or stopped) once
-the robot has kept its balance for a while after the kick (3.6 s in the last runs). In training an episode also ends early when the robot strays more than 0.5 m from the recorded path, when its foot is
-more than 0.45 m from the recorded swing, or when it has not hit the ball at 3 m/s or more shortly after contact was due.
+the robot has kept its balance for a while after the kick (3.6 s in the last runs). In training an episode also ends early when the robot strays more than 0.6 m from the recorded path, when its foot is
+more than 0.9 m from the recorded swing, or when it has not hit the ball at 3 m/s or more shortly after contact was due.
 
 A goal counts if the ball crosses between the posts and under the bar without having touched any part of the robot except a foot.
 Contacts are inferred: a sudden change in ball speed near the robot is a foot touch if a foot is within 30 cm and a body touch otherwise. **A goal without a bounce** ("air goal") is
